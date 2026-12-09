@@ -23,9 +23,7 @@ jobs:
         id: meta
         run: |
           PKG=$(grep -i '^Package:' CONTROL/control 2>/dev/null | awk '{print $2}' | tr -d '\r' || true)
-          if [ -z "$PKG" ]; then
-            PKG="enigma2-plugin-extensions-epgtranslator-ai-mizouh1984"
-          fi
+          [ -z "$PKG" ] && PKG="enigma2-plugin-extensions-epgtranslator-ai-mizouh1984"
 
           VER=$(grep -i '^Version:' CONTROL/control 2>/dev/null | awk '{print $2}' | tr -d '\r' || true)
           if [ -z "$VER" ] && [ -f version.json ]; then
@@ -34,9 +32,7 @@ jobs:
           if [ -z "$VER" ]; then
             VER=$(grep -rhoE '(PLUGIN_)?VERSION\s*=\s*["'\''][0-9]+\.[0-9]+(\.[0-9]+)?["'\'']' . 2>/dev/null | head -n1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' || true)
           fi
-          if [ -z "$VER" ]; then
-            VER="1.0.0"
-          fi
+          [ -z "$VER" ] && VER="1.0.0"
 
           echo "pkg=$PKG" >> $GITHUB_OUTPUT
           echo "version=$VER" >> $GITHUB_OUTPUT
@@ -44,6 +40,7 @@ jobs:
 
       - name: Build IPK, DEB and TAR.GZ Packages
         run: |
+          set -e
           VER="${{ steps.meta.outputs.version }}"
           PKG_NAME="${{ steps.meta.outputs.pkg }}"
           PLUGIN_PATH="usr/lib/enigma2/python/Plugins/Extensions/EPGTranslatorAI"
@@ -52,45 +49,47 @@ jobs:
 
           if [ -d usr ]; then
             cp -r usr build_ipk/
-            [ -d etc ] && cp -r etc build_ipk/
             cp -r usr build_deb/
-            [ -d etc ] && cp -r etc build_deb/
           else
             mkdir -p "build_ipk/$PLUGIN_PATH" "build_deb/$PLUGIN_PATH"
-            rsync -av --exclude='.git*' --exclude='.github' --exclude='build_*' --exclude='dist' --exclude='CONTROL' --exclude='etc' --exclude='index.html' --exclude='README.md' --exclude='installer.sh' --exclude='version.json' ./ "build_ipk/$PLUGIN_PATH/"
-            cp -r "build_ipk/$PLUGIN_PATH/"* "build_deb/$PLUGIN_PATH/"
-            [ -d etc ] && cp -r etc build_ipk/ && cp -r etc build_deb/
+            find . -maxdepth 1 -mindepth 1 \
+              ! -name '.git*' ! -name '.github' ! -name 'github' \
+              ! -name 'build_*' ! -name 'dist' ! -name 'CONTROL' ! -name 'etc' \
+              ! -name 'index.html' ! -name 'README.md' ! -name 'installer.sh' ! -name 'version.json' \
+              -exec cp -r {} "build_ipk/$PLUGIN_PATH/" \;
+            cp -r "build_ipk/$PLUGIN_PATH/"* "build_deb/$PLUGIN_PATH/" 2>/dev/null || true
           fi
 
-          if [ -d CONTROL ]; then
+          if [ -d etc ]; then
+            cp -r etc build_ipk/
+            cp -r etc build_deb/
+          fi
+
+          if [ -d CONTROL ] && [ -f CONTROL/control ]; then
             cp -r CONTROL build_ipk/
             sed -i "s/^Version:.*/Version: $VER/" build_ipk/CONTROL/control
             cp -r CONTROL/* build_deb/DEBIAN/
             sed -i "s/^Version:.*/Version: $VER/" build_deb/DEBIAN/control
           else
             mkdir -p build_ipk/CONTROL
-            cat <<EOF > build_ipk/CONTROL/control
-          Package: $PKG_NAME
-          Version: $VER
-          Section: misc
-          Priority: optional
-          Architecture: all
-          Maintainer: mizouh1984
-          Description: EPG Translator AI mizouh1984 - Real-time AI EPG & InfoBar Translator for Enigma2
-          EOF
+            printf "Package: %s\nVersion: %s\nSection: misc\nPriority: optional\nArchitecture: all\nMaintainer: mizouh1984\nDescription: EPG Translator AI mizouh1984 - Real-time AI EPG Translator for Enigma2\n" "$PKG_NAME" "$VER" > build_ipk/CONTROL/control
             cp build_ipk/CONTROL/control build_deb/DEBIAN/control
           fi
 
           chmod -R 755 build_ipk/CONTROL
           tar -czf build_ipk/control.tar.gz -C build_ipk/CONTROL .
-          tar -czf build_ipk/data.tar.gz -C build_ipk usr $([ -d build_ipk/etc ] && echo "etc")
+          if [ -d build_ipk/etc ]; then
+            tar -czf build_ipk/data.tar.gz -C build_ipk usr etc
+            tar -czf "dist/${PKG_NAME}_${VER}_all.tar.gz" -C build_ipk usr etc
+          else
+            tar -czf build_ipk/data.tar.gz -C build_ipk usr
+            tar -czf "dist/${PKG_NAME}_${VER}_all.tar.gz" -C build_ipk usr
+          fi
           echo "2.0" > build_ipk/debian-binary
           ar -r "dist/${PKG_NAME}_${VER}_all.ipk" build_ipk/debian-binary build_ipk/control.tar.gz build_ipk/data.tar.gz
 
           chmod -R 755 build_deb/DEBIAN
           dpkg-deb --build build_deb "dist/${PKG_NAME}_${VER}_all.deb"
-
-          tar -czf "dist/${PKG_NAME}_${VER}_all.tar.gz" -C build_ipk usr $([ -d build_ipk/etc ] && echo "etc")
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
