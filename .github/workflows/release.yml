@@ -50,7 +50,6 @@ jobs:
 
           mkdir -p build_ipk build_deb/DEBIAN dist
 
-          # التحقق مما إذا كان مجلد usr موجوداً أم أن الملفات في جذر المستودع
           if [ -d usr ]; then
             cp -r usr build_ipk/
             [ -d etc ] && cp -r etc build_ipk/
@@ -58,7 +57,7 @@ jobs:
             [ -d etc ] && cp -r etc build_deb/
           else
             mkdir -p "build_ipk/$PLUGIN_PATH" "build_deb/$PLUGIN_PATH"
-            rsync -av --exclude='.git*' --exclude='build_*' --exclude='dist' --exclude='CONTROL' --exclude='etc' --exclude='index.html' --exclude='README.md' --exclude='installer.sh' --exclude='version.json' ./ "build_ipk/$PLUGIN_PATH/"
+            rsync -av --exclude='.git*' --exclude='.github' --exclude='build_*' --exclude='dist' --exclude='CONTROL' --exclude='etc' --exclude='index.html' --exclude='README.md' --exclude='installer.sh' --exclude='version.json' ./ "build_ipk/$PLUGIN_PATH/"
             cp -r "build_ipk/$PLUGIN_PATH/"* "build_deb/$PLUGIN_PATH/"
             [ -d etc ] && cp -r etc build_ipk/ && cp -r etc build_deb/
           fi
