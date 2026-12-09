@@ -15,7 +15,16 @@ from Components.ActionMap import ActionMap
 from Components.Label import Label
 from Components.ConfigList import ConfigListScreen
 from Components.config import ConfigSelection, ConfigText, ConfigYesNo, getConfigListEntry
-from enigma import eEPGCache, eTimer, loadSkin
+from enigma import eEPGCache, eTimer
+
+try:
+    from skin import loadSkin
+except ImportError:
+    try:
+        from enigma import loadSkin
+    except ImportError:
+        def loadSkin(*args, **kwargs):
+            pass
 
 from . import PLUGIN_NAME, PLUGIN_VERSION
 from .config_manager import load_config, save_config
