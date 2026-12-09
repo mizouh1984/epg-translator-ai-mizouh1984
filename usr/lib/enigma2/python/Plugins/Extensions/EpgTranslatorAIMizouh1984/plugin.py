@@ -334,7 +334,7 @@ class EpgTranslatorMain(Screen):
 
         def worker():
             try:
-                download_and_install_ipk(self.pending_ipk_url)
+                download_and_install_ipk(self.pending_ipk_url, self.cfg)
                 def ask_restart():
                     self.session.openWithCallback(
                         self._restartGui,

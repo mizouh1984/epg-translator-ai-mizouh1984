@@ -60,7 +60,7 @@ def _http_post_json(url, payload, headers=None, timeout=25):
     body = json.dumps(payload).encode("utf-8")
     req_headers = {
         "Content-Type": "application/json",
-        "User-Agent": "EpgTranslatorAIMizouh1984/1.0.0"
+        "User-Agent": "EpgTranslatorAIMizouh1984/1.0.1"
     }
     if headers:
         req_headers.update(headers)

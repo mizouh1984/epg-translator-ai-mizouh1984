@@ -25,5 +25,5 @@ cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
 }
 EOF
 fi
-echo "Epg translator ai mizouh1984 v1.0.0 installed successfully!"
+echo "Epg translator ai mizouh1984 v1.0.1 installed successfully!"
 exit 0

@@ -28,7 +28,7 @@ DEFAULT_CONFIG = {
     "github_owner": "mizouh1984",
     "github_repo": "epg-translator-ai-mizouh1984",
     "github_branch": "main",
-    "installed_version": "1.0.0"
+    "installed_version": "1.0.1"
 }
 
 def load_config():
