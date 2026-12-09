@@ -47,36 +47,46 @@ jobs:
 
           mkdir -p build_ipk build_deb/DEBIAN dist
 
+          # البحث التلقائي عن مكان ملفات الإضافة (usr أو مجلد البلوغين أو الجذر)
+          PLUGIN_SRC=$(find . -maxdepth 5 -name "plugin.py" -printf '%h\n' | head -n1 || true)
+
           if [ -d usr ]; then
             cp -r usr build_ipk/
-            cp -r usr build_deb/
+          elif [ -n "$PLUGIN_SRC" ] && [ "$PLUGIN_SRC" != "." ]; then
+            mkdir -p "build_ipk/$PLUGIN_PATH"
+            cp -r "$PLUGIN_SRC/"* "build_ipk/$PLUGIN_PATH/"
           else
-            mkdir -p "build_ipk/$PLUGIN_PATH" "build_deb/$PLUGIN_PATH"
-            find . -maxdepth 1 -mindepth 1 \
-              ! -name '.git*' ! -name '.github' ! -name 'github' \
-              ! -name 'build_*' ! -name 'dist' ! -name 'CONTROL' ! -name 'etc' \
-              ! -name 'index.html' ! -name 'README.md' ! -name 'installer.sh' ! -name 'version.json' \
-              -exec cp -r {} "build_ipk/$PLUGIN_PATH/" \;
-            cp -r "build_ipk/$PLUGIN_PATH/"* "build_deb/$PLUGIN_PATH/" 2>/dev/null || true
+            mkdir -p "build_ipk/$PLUGIN_PATH"
+            cp -r *.py "build_ipk/$PLUGIN_PATH/" 2>/dev/null || true
+            [ -d locale ] && cp -r locale "build_ipk/$PLUGIN_PATH/"
+            [ -d skin ] && cp -r skin "build_ipk/$PLUGIN_PATH/"
           fi
+
+          # التأكد من أن مجلد usr غير فارغ
+          mkdir -p "build_ipk/$PLUGIN_PATH"
+          cp -r build_ipk/usr build_deb/
 
           if [ -d etc ]; then
             cp -r etc build_ipk/
             cp -r etc build_deb/
           fi
 
-          if [ -d CONTROL ] && [ -f CONTROL/control ]; then
-            cp -r CONTROL build_ipk/
+          # تجهيز وتنظيف ملف control من أسطر Windows (CRLF)
+          mkdir -p build_ipk/CONTROL
+          if [ -f CONTROL/control ]; then
+            cp -r CONTROL/* build_ipk/CONTROL/
+            tr -d '\r' < CONTROL/control > build_ipk/CONTROL/control
             sed -i "s/^Version:.*/Version: $VER/" build_ipk/CONTROL/control
-            cp -r CONTROL/* build_deb/DEBIAN/
-            sed -i "s/^Version:.*/Version: $VER/" build_deb/DEBIAN/control
           else
-            mkdir -p build_ipk/CONTROL
             printf "Package: %s\nVersion: %s\nSection: misc\nPriority: optional\nArchitecture: all\nMaintainer: mizouh1984\nDescription: EPG Translator AI mizouh1984 - Real-time AI EPG Translator for Enigma2\n" "$PKG_NAME" "$VER" > build_ipk/CONTROL/control
-            cp build_ipk/CONTROL/control build_deb/DEBIAN/control
           fi
+          cp -r build_ipk/CONTROL/* build_deb/DEBIAN/
 
-          chmod -R 755 build_ipk/CONTROL
+          # ضبط الصلاحيات المطلوبة لـ dpkg-deb و opkg
+          chmod -R 755 build_ipk/CONTROL build_deb/DEBIAN
+          chmod 644 build_ipk/CONTROL/control build_deb/DEBIAN/control
+
+          # بناء حزمة .ipk
           tar -czf build_ipk/control.tar.gz -C build_ipk/CONTROL .
           if [ -d build_ipk/etc ]; then
             tar -czf build_ipk/data.tar.gz -C build_ipk usr etc
@@ -88,8 +98,8 @@ jobs:
           echo "2.0" > build_ipk/debian-binary
           ar -r "dist/${PKG_NAME}_${VER}_all.ipk" build_ipk/debian-binary build_ipk/control.tar.gz build_ipk/data.tar.gz
 
-          chmod -R 755 build_deb/DEBIAN
-          dpkg-deb --build build_deb "dist/${PKG_NAME}_${VER}_all.deb"
+          # بناء حزمة .deb
+          dpkg-deb --root-owner-group --build build_deb "dist/${PKG_NAME}_${VER}_all.deb"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
