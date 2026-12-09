@@ -1,0 +1,29 @@
+#!/bin/sh
+chmod 755 /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/*.py
+if [ ! -f /etc/enigma2/epgtranslator_ai.json ]; then
+cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
+{
+  "provider": "gemini",
+  "model": "gemini-2.5-flash",
+  "custom_endpoint": "https://api.openai.com/v1/chat/completions",
+  "api_keys": {
+    "gemini": "",
+    "groq": "",
+    "openai": "",
+    "deepseek": "",
+    "openrouter": "",
+    "custom": ""
+  },
+  "target_lang": "ar",
+  "ui_lang": "ar",
+  "auto_update_check": true,
+  "arabic_reshaping": true,
+  "cache_enabled": true,
+  "github_owner": "mizouh1984",
+  "github_repo": "epg-translator-ai-mizouh1984",
+  "github_branch": "main"
+}
+EOF
+fi
+echo "Epg translator ai mizouh1984 v1.0.0 installed successfully!"
+exit 0

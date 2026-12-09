@@ -1,0 +1,8 @@
+{
+  "plugin": "Epg translator ai mizouh1984",
+  "package": "enigma2-plugin-extensions-epgtranslator-ai-mizouh1984",
+  "version": "1.0.0",
+  "changelog": "الإصدار الأولي الكامل: سكين Full HD 1920x1080 مع دعم كامل للغة العربية، دعم مفاتيح Gemini و Groq و OpenAI، وتحديث أونلاين تلقائي عبر GitHub.",
+  "ipk_url": "https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest/download/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.0_all.ipk",
+  "min_enigma2_python": "2.7 / 3.9+"
+}

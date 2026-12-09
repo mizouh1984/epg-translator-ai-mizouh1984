@@ -1,0 +1,4 @@
+#!/bin/sh
+rm -rf /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/__pycache__
+rm -f /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/*.pyc
+exit 0
