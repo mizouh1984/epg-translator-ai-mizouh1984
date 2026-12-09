@@ -32,7 +32,7 @@ jobs:
           if [ -z "$VER" ]; then
             VER=$(grep -rhoE '(PLUGIN_)?VERSION\s*=\s*["'\''][0-9]+\.[0-9]+(\.[0-9]+)?["'\'']' . 2>/dev/null | head -n1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' || true)
           fi
-          [ -z "$VER" ] && VER="1.0.0"
+          [ -z "$VER" ] && VER="1.0.1"
 
           echo "pkg=$PKG" >> $GITHUB_OUTPUT
           echo "version=$VER" >> $GITHUB_OUTPUT
@@ -47,7 +47,6 @@ jobs:
 
           mkdir -p build_ipk build_deb/DEBIAN dist
 
-          # البحث التلقائي عن مكان ملفات الإضافة (usr أو مجلد البلوغين أو الجذر)
           PLUGIN_SRC=$(find . -maxdepth 5 -name "plugin.py" -printf '%h\n' | head -n1 || true)
 
           if [ -d usr ]; then
@@ -62,7 +61,6 @@ jobs:
             [ -d skin ] && cp -r skin "build_ipk/$PLUGIN_PATH/"
           fi
 
-          # التأكد من أن مجلد usr غير فارغ
           mkdir -p "build_ipk/$PLUGIN_PATH"
           cp -r build_ipk/usr build_deb/
 
@@ -71,7 +69,7 @@ jobs:
             cp -r etc build_deb/
           fi
 
-          # تجهيز وتنظيف ملف control من أسطر Windows (CRLF)
+          # تجهيز ملفات CONTROL و DEBIAN
           mkdir -p build_ipk/CONTROL
           if [ -f CONTROL/control ]; then
             cp -r CONTROL/* build_ipk/CONTROL/
@@ -82,7 +80,20 @@ jobs:
           fi
           cp -r build_ipk/CONTROL/* build_deb/DEBIAN/
 
-          # ضبط الصلاحيات المطلوبة لـ dpkg-deb و opkg
+          # معالجة conffiles: حذف أي مسار غير موجود فعلياً في الحزمة حتى لا يفشل dpkg-deb
+          if [ -f build_deb/DEBIAN/conffiles ]; then
+            tr -d '\r' < build_deb/DEBIAN/conffiles > build_deb/DEBIAN/conffiles.tmp
+            > build_deb/DEBIAN/conffiles
+            while IFS= read -r line; do
+              rel_path="${line#/}"
+              if [ -n "$rel_path" ] && [ -e "build_deb/$rel_path" ]; then
+                echo "$line" >> build_deb/DEBIAN/conffiles
+              fi
+            done < build_deb/DEBIAN/conffiles.tmp
+            rm -f build_deb/DEBIAN/conffiles.tmp
+            [ ! -s build_deb/DEBIAN/conffiles ] && rm -f build_deb/DEBIAN/conffiles build_ipk/CONTROL/conffiles
+          fi
+
           chmod -R 755 build_ipk/CONTROL build_deb/DEBIAN
           chmod 644 build_ipk/CONTROL/control build_deb/DEBIAN/control
 
