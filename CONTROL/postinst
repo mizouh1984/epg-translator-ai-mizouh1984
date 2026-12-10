@@ -1,4 +1,6 @@
 #!/bin/sh
+rm -rf /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/__pycache__
+rm -f /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/*.pyc
 chmod 755 /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/*.py
 if [ ! -f /etc/enigma2/epgtranslator_ai.json ]; then
 cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
@@ -53,5 +55,5 @@ openrouter=
 custom=
 EOF
 fi
-echo "Epg translator ai mizouh1984 v1.0.4 installed successfully!"
+echo "Epg translator ai mizouh1984 v1.0.5 installed successfully!"
 exit 0

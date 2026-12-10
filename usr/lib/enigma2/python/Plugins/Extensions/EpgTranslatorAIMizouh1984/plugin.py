@@ -580,12 +580,14 @@ class EpgTranslatorMain(Screen):
             self.startTranslation()
 
     def checkOnlineUpdate(self):
+        prev_title = self["trans_title"].getText() if hasattr(self["trans_title"], "getText") else ""
         self["trans_title"].setText(self._fmt(t(self.ui_lang, "checking_update")))
 
         def worker():
             try:
                 info = check_remote_version(self.cfg)
                 def show_res():
+                    self["trans_title"].setText(prev_title)
                     if info["has_update"]:
                         self.pending_ipk_url = info["ipk_url"]
                         prompt = "%s (v%s -> v%s)\n%s" % (
@@ -614,7 +616,15 @@ class EpgTranslatorMain(Screen):
                     err_txt = self._fmt(t(self.ui_lang, "no_ota_url"))
                 else:
                     err_txt = "Update check failed: %s" % err_raw
-                self._schedule_ui(lambda: self.session.open(MessageBox, err_txt, MessageBox.TYPE_INFO if "NO_OTA_URL" in err_raw else MessageBox.TYPE_ERROR, timeout=6))
+                def show_err():
+                    self["trans_title"].setText(prev_title)
+                    self.session.open(
+                        MessageBox,
+                        err_txt,
+                        MessageBox.TYPE_INFO if "NO_OTA_URL" in err_raw else MessageBox.TYPE_ERROR,
+                        timeout=6
+                    )
+                self._schedule_ui(show_err)
 
         th = threading.Thread(target=worker)
         th.daemon = True
