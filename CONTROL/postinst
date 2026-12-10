@@ -24,11 +24,21 @@ cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
   "auto_translate_on_zap": true,
   "auto_banner_seconds": 8,
   "fallback_free_no_key": true,
-  "github_owner": "mizouh1984",
-  "github_repo": "epg-translator-ai-mizouh1984",
-  "github_branch": "main"
+  "ota_version_url": ""
 }
 EOF
+else
+python3 -c '
+import json, os
+p = "/etc/enigma2/epgtranslator_ai.json"
+try:
+    d = json.load(open(p))
+    for k in ("github_owner", "github_repo", "github_branch"):
+        d.pop(k, None)
+    json.dump(d, open(p, "w"), indent=2, ensure_ascii=False)
+except Exception:
+    pass
+' 2>/dev/null || true
 fi
 if [ ! -f /etc/enigma2/epgtranslator_keys.txt ]; then
 cat << 'EOF' > /etc/enigma2/epgtranslator_keys.txt
@@ -43,5 +53,5 @@ openrouter=
 custom=
 EOF
 fi
-echo "Epg translator ai mizouh1984 v1.0.3 installed successfully!"
+echo "Epg translator ai mizouh1984 v1.0.4 installed successfully!"
 exit 0

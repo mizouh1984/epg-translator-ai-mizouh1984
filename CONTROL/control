@@ -1,8 +1,7 @@
 Package: enigma2-plugin-extensions-epgtranslator-ai-mizouh1984
-Version: 1.0.3
+Version: 1.0.4
 Section: extensions
 Priority: optional
 Architecture: all
-Maintainer: mizouh1984
-Description: EpgTranslatorAIMizouh1984 - Full HD Enigma2 AI EPG Translator supporting 45+ official languages, Gemini/Groq/OpenAI keys, Arabic RTL reshaping, and GitHub OTA updates.
-Homepage: https://github.com/mizouh1984/epg-translator-ai-mizouh1984
+Maintainer: mizou1984
+Description: EpgTranslatorAIMizouh1984 - Full HD Enigma2 AI EPG Translator supporting 45+ official languages, Gemini/Groq/OpenAI keys, live translation bar, and Arabic RTL support.

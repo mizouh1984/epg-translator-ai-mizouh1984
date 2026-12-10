@@ -1,8 +1,8 @@
 {
   "plugin": "Epg translator ai mizouh1984",
   "package": "enigma2-plugin-extensions-epgtranslator-ai-mizouh1984",
-  "version": "1.0.3",
-  "changelog": "تحديث 1.0.3: إصلاح خطأ cannot import name loadSkin from enigma على جميع صور الإنيجما 2 (OpenPLi/OpenATV/OpenBH/DreamOS)، تضمين السكين الاحتياطي داخل الكود، وإضافة أيقونة البلوجن الاحترافية plugin.png بشعار mizou1984.",
-  "ipk_url": "https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest/download/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.3_all.ipk",
+  "version": "1.0.4",
+  "changelog": "تحديث 1.0.4: إزالة أي حساب أو روابط GitHub ظاهرة، وإضافة زر مخصص لإظهار وإخفاء شريط الترجمة الفوري عند الحاجة على التلفاز وفي الاستوديو.",
+  "ipk_url": "",
   "min_enigma2_python": "2.7 / 3.9+"
 }

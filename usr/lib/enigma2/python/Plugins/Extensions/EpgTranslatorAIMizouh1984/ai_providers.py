@@ -65,7 +65,7 @@ def _ssl_context():
 
 def _http_get_json(url, timeout=15):
     req = urllib_request.Request(url, headers={
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) EpgTranslatorAIMizouh1984/1.0.3"
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) EpgTranslatorAIMizouh1984/1.0.4"
     })
     ctx = _ssl_context()
     resp = urllib_request.urlopen(req, timeout=timeout, context=ctx) if ctx is not None else urllib_request.urlopen(req, timeout=timeout)
@@ -75,7 +75,7 @@ def _http_post_json(url, payload, headers=None, timeout=25):
     body = json.dumps(payload).encode("utf-8")
     req_headers = {
         "Content-Type": "application/json",
-        "User-Agent": "EpgTranslatorAIMizouh1984/1.0.3"
+        "User-Agent": "EpgTranslatorAIMizouh1984/1.0.4"
     }
     if headers:
         req_headers.update(headers)

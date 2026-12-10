@@ -234,6 +234,37 @@ class EpgAutoTranslatorService(object):
         th.daemon = True
         th.start()
 
+    def toggleBannerNow(self):
+        if self.banner is not None and getattr(self.banner, "shown", False):
+            self.banner.hideBanner()
+            return
+        cfg = load_config()
+        ev = _read_current_epg(self.session)
+        if not ev.get("title") and not ev.get("ext"):
+            return
+        duration = max(8, int(cfg.get("auto_banner_seconds", 8) or 8))
+        cached = get_cached_translation(cfg, ev.get("title", ""), ev.get("short", ""), ev.get("ext", ""))
+        if cached:
+            banner = self._ensure_banner()
+            if banner is not None:
+                banner.showTranslated(cfg, ev.get("channel", ""), ev.get("time", ""), cached, duration_sec=duration)
+            return
+
+        def worker():
+            try:
+                res = translate_epg_event(cfg, ev.get("title", ""), ev.get("short", ""), ev.get("ext", ""))
+                def show_ui():
+                    banner = self._ensure_banner()
+                    if banner is not None:
+                        banner.showTranslated(cfg, ev.get("channel", ""), ev.get("time", ""), res, duration_sec=duration)
+                self._schedule_ui(show_ui)
+            except Exception:
+                pass
+
+        th = threading.Thread(target=worker)
+        th.daemon = True
+        th.start()
+
 
 class EpgTranslatorSetup(ConfigListScreen, Screen):
     skin = """<screen name="EpgTranslatorSetup" position="0,0" size="1920,1080" title="Epg translator ai mizouh1984 Setup" flags="wfNoBorder" backgroundColor="#0b111e">
@@ -301,8 +332,7 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         self.cfg_arabic = ConfigYesNo(default=bool(self.cfg.get("arabic_reshaping", False)))
         self.cfg_autoupdate = ConfigYesNo(default=bool(self.cfg.get("auto_update_check", True)))
         self.cfg_cache = ConfigYesNo(default=bool(self.cfg.get("cache_enabled", True)))
-        self.cfg_gh_owner = ConfigText(default=str(self.cfg.get("github_owner", "mizouh1984")), fixed_size=False)
-        self.cfg_gh_repo = ConfigText(default=str(self.cfg.get("github_repo", "epg-translator-ai-mizouh1984")), fixed_size=False)
+        self.cfg_ota_url = ConfigText(default=str(self.cfg.get("ota_version_url", "")), fixed_size=False)
 
         self.list = [
             getConfigListEntry(self._fmt(t(self.ui_lang, "auto_zap")), self.cfg_auto_zap),
@@ -317,8 +347,7 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
             getConfigListEntry(self._fmt(t(self.ui_lang, "arabic_shape")), self.cfg_arabic),
             getConfigListEntry(self._fmt(t(self.ui_lang, "auto_update")), self.cfg_autoupdate),
             getConfigListEntry(self._fmt(t(self.ui_lang, "cache_enabled")), self.cfg_cache),
-            getConfigListEntry("GitHub Owner", self.cfg_gh_owner),
-            getConfigListEntry("GitHub Repository", self.cfg_gh_repo),
+            getConfigListEntry(self._fmt(t(self.ui_lang, "ota_url")), self.cfg_ota_url),
         ]
         self["config"].list = self.list
         self["config"].l.setList(self.list)
@@ -349,8 +378,7 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         self.cfg["arabic_reshaping"] = bool(self.cfg_arabic.value)
         self.cfg["auto_update_check"] = bool(self.cfg_autoupdate.value)
         self.cfg["cache_enabled"] = bool(self.cfg_cache.value)
-        self.cfg["github_owner"] = self.cfg_gh_owner.value.strip()
-        self.cfg["github_repo"] = self.cfg_gh_repo.value.strip()
+        self.cfg["ota_version_url"] = self.cfg_ota_url.value.strip()
         save_config(self.cfg)
         self.close(True)
 
@@ -371,7 +399,8 @@ class EpgTranslatorMain(Screen):
     <eLabel position="60,132" size="1800,1" backgroundColor="#1e293b" zPosition="1" />
     <widget name="channel_name" position="960,144" size="870,44" font="Regular;32" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
     <widget name="event_time" position="960,192" size="870,32" font="Regular;22" halign="right" valign="center" foregroundColor="#94a3b8" transparent="1" />
-    <widget name="provider_status" position="90,152" size="840,62" font="Regular;24" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
+    <widget name="provider_status" position="90,142" size="840,42" font="Regular;24" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
+    <widget name="bar_hint" position="90,188" size="840,36" font="Regular;22" halign="left" valign="center" foregroundColor="#fbbf24" transparent="1" />
 
     <!-- Dual EPG Panels: Original (Left) & Auto/AI Translated (Right) -->
     <eLabel position="60,256" size="880,690" backgroundColor="#111a2e" zPosition="-1" />
@@ -418,6 +447,7 @@ class EpgTranslatorMain(Screen):
         self["channel_name"] = Label("")
         self["event_time"] = Label("")
         self["provider_status"] = Label("")
+        self["bar_hint"] = Label("")
         self["orig_header"] = Label("")
         self["orig_title"] = Label("")
         self["orig_short"] = Label("")
@@ -438,13 +468,15 @@ class EpgTranslatorMain(Screen):
             self.ui_timer.callback.append(self._apply_pending_ui)
         self._pending_ui_fn = None
 
-        self["actions"] = ActionMap(["OkCancelActions", "ColorActions"], {
+        self["actions"] = ActionMap(["OkCancelActions", "ColorActions", "NumberActions", "EPGSelectActions"], {
             "cancel": self.close,
             "red": self.close,
             "green": self.startTranslation,
             "ok": self.startTranslation,
             "yellow": self.checkOnlineUpdate,
             "blue": self.openSetup,
+            "0": self.showLiveBarAndClose,
+            "info": self.showLiveBarAndClose,
         }, -1)
 
         self.onLayoutFinish.append(self._initScreen)
@@ -456,6 +488,7 @@ class EpgTranslatorMain(Screen):
         self.cfg = load_config()
         self.ui_lang = self.cfg.get("ui_lang", "ar")
         self["header_title"].setText(self._fmt(t(self.ui_lang, "title"), force_rtl=(self.ui_lang == "ar")))
+        self["bar_hint"].setText(self._fmt(t(self.ui_lang, "bar_hint"), force_rtl=(self.ui_lang == "ar")))
         self["orig_header"].setText(t(self.ui_lang, "original_epg"))
         self["trans_header"].setText(self._fmt(t(self.ui_lang, "translated_epg")))
         self["key_red"].setText(self._fmt(t(self.ui_lang, "btn_close"), force_rtl=(self.ui_lang == "ar")))
@@ -576,8 +609,12 @@ class EpgTranslatorMain(Screen):
                         )
                 self._schedule_ui(show_res)
             except Exception as exc:
-                err_txt = "Update check failed: %s" % str(exc)
-                self._schedule_ui(lambda: self.session.open(MessageBox, err_txt, MessageBox.TYPE_ERROR, timeout=6))
+                err_raw = str(exc)
+                if "NO_OTA_URL" in err_raw:
+                    err_txt = self._fmt(t(self.ui_lang, "no_ota_url"))
+                else:
+                    err_txt = "Update check failed: %s" % err_raw
+                self._schedule_ui(lambda: self.session.open(MessageBox, err_txt, MessageBox.TYPE_INFO if "NO_OTA_URL" in err_raw else MessageBox.TYPE_ERROR, timeout=6))
 
         th = threading.Thread(target=worker)
         th.daemon = True
@@ -611,9 +648,23 @@ class EpgTranslatorMain(Screen):
         if answer:
             self.session.open(TryQuitMainloop, 3)
 
+    def showLiveBarAndClose(self):
+        self.close()
+        toggleTranslationBar(self.session)
+
 
 def main(session, **kwargs):
     session.open(EpgTranslatorMain)
+
+
+def toggleTranslationBar(session, **kwargs):
+    global _AUTO_SERVICE
+    if _AUTO_SERVICE is None:
+        try:
+            _AUTO_SERVICE = EpgAutoTranslatorService(session)
+        except Exception:
+            return
+    _AUTO_SERVICE.toggleBannerNow()
 
 
 def onSessionStart(reason, **kwargs):
@@ -641,10 +692,10 @@ def Plugins(**kwargs):
             fnc=main
         ),
         PluginDescriptor(
-            name=PLUGIN_NAME,
-            description="Translate current Event EPG using AI",
-            where=PluginDescriptor.WHERE_EVENTINFO,
+            name="EPG Translation Bar (mizou1984)",
+            description="Show or hide live EPG translation bar on demand",
+            where=[PluginDescriptor.WHERE_EXTENSIONSMENU, PluginDescriptor.WHERE_EVENTINFO],
             icon="plugin.png",
-            fnc=main
+            fnc=toggleTranslationBar
         ),
     ]

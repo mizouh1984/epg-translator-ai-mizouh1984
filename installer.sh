@@ -1,15 +1,14 @@
 #!/bin/sh
-# One-line Enigma2 installer for Epg translator ai mizouh1984
+# Installer script for Epg translator ai mizouh1984
 set -e
-VERSION_JSON_URL="https://raw.githubusercontent.com/mizouh1984/epg-translator-ai-mizouh1984/main/version.json"
-FALLBACK_URL="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest/download/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.3_all.ipk"
-URL="$(wget -qO- --no-check-certificate "$VERSION_JSON_URL" 2>/dev/null | grep '"ipk_url"' | head -1 | sed -E 's/.*"ipk_url": *"([^"]+)".*/\1/')"
-if [ -z "$URL" ]; then
-  URL="$FALLBACK_URL"
+IPK_URL="$1"
+if [ -z "$IPK_URL" ]; then
+  echo "Usage: sh installer.sh <DIRECT_IPK_URL>"
+  exit 1
 fi
-TMP="/tmp/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.3_all.ipk"
-echo "Downloading Epg translator ai mizouh1984 from $URL ..."
-wget -q --no-check-certificate -O "$TMP" "$URL" || curl -L -s -o "$TMP" "$URL"
+TMP="/tmp/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.4_all.ipk"
+echo "Downloading Epg translator ai mizouh1984 ..."
+wget -q --no-check-certificate -O "$TMP" "$IPK_URL" || curl -L -s -o "$TMP" "$IPK_URL"
 if command -v opkg >/dev/null 2>&1; then
   opkg install --force-reinstall --force-overwrite "$TMP"
 else

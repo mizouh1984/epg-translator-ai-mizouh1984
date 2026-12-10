@@ -1,7 +1,5 @@
 #!/bin/sh
-# Rebuild enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.3_all.ipk locally on Linux / macOS / WSL
-# Package name is read directly from CONTROL/control (enigma2-plugin-extensions-epgtranslator-ai-mizouh1984)
-# while GitHub repository is mizouh1984/epg-translator-ai-mizouh1984.
+# Rebuild enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.4_all.ipk locally on Linux / macOS / WSL
 set -e
 PKG="$(grep '^Package:' CONTROL/control | head -1 | awk '{print $2}')"
 VER="$(grep '"version"' version.json | head -1 | sed -E 's/.*"version": *"([^"]+)".*/\1/')"

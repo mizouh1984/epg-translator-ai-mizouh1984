@@ -13,7 +13,8 @@
     <eLabel position="60,132" size="1800,1" backgroundColor="#1e293b" zPosition="1" />
     <widget name="channel_name" position="960,144" size="870,44" font="Regular;32" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
     <widget name="event_time" position="960,192" size="870,32" font="Regular;22" halign="right" valign="center" foregroundColor="#94a3b8" transparent="1" />
-    <widget name="provider_status" position="90,152" size="840,62" font="Regular;24" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
+    <widget name="provider_status" position="90,142" size="840,42" font="Regular;24" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
+    <widget name="bar_hint" position="90,188" size="840,36" font="Regular;22" halign="left" valign="center" foregroundColor="#fbbf24" transparent="1" />
 
     <!-- Dual EPG Panels: Original (Left) & Auto/AI Translated (Right) -->
     <eLabel position="60,256" size="880,690" backgroundColor="#111a2e" zPosition="-1" />
