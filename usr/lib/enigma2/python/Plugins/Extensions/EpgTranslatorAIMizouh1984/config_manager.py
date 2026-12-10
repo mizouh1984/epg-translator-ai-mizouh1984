@@ -6,6 +6,8 @@ import os
 from . import PLUGIN_VERSION, GITHUB_OWNER, GITHUB_REPO, GITHUB_BRANCH
 
 CONFIG_FILE = "/etc/enigma2/epgtranslator_ai.json"
+KEYS_TXT_FILE = "/etc/enigma2/epgtranslator_keys.txt"
+KEYS_ALT_FILE = "/etc/enigma2/epgtranslator/keys.txt"
 CACHE_FILE = "/etc/enigma2/epgtranslator_cache.json"
 
 DEFAULT_CONFIG = {
@@ -13,6 +15,7 @@ DEFAULT_CONFIG = {
     "model": "gemini-2.5-flash",
     "custom_endpoint": "https://api.openai.com/v1/chat/completions",
     "api_keys": {
+        "free": "",
         "gemini": "",
         "groq": "",
         "openai": "",
@@ -23,17 +26,63 @@ DEFAULT_CONFIG = {
     "target_lang": "ar",
     "ui_lang": "ar",
     "auto_update_check": True,
-    "arabic_reshaping": True,
+    "arabic_reshaping": False,
+    "arabic_reshaping_migrated": True,
     "cache_enabled": True,
+    "auto_translate_on_zap": True,
+    "auto_banner_seconds": 8,
+    "fallback_free_no_key": True,
     "github_owner": "mizouh1984",
     "github_repo": "epg-translator-ai-mizouh1984",
     "github_branch": "main",
-    "installed_version": "1.0.1"
+    "installed_version": "1.0.2"
 }
+
+def _load_keys_txt(cfg):
+    for path in (KEYS_TXT_FILE, KEYS_ALT_FILE):
+        if not os.path.exists(path):
+            continue
+        try:
+            with open(path, "r") as f:
+                for raw_line in f:
+                    line = raw_line.strip()
+                    if not line or line.startswith("#"):
+                        continue
+                    if "=" in line:
+                        k, v = line.split("=", 1)
+                        k = k.strip().lower()
+                        v = v.strip()
+                        if k in cfg["api_keys"] and v:
+                            cfg["api_keys"][k] = v
+                    elif line.startswith("AIza"):
+                        cfg["api_keys"]["gemini"] = line
+                    elif line.startswith("gsk_"):
+                        cfg["api_keys"]["groq"] = line
+                    elif line.startswith("sk-or-"):
+                        cfg["api_keys"]["openrouter"] = line
+                    elif line.startswith("sk-"):
+                        cfg["api_keys"]["openai"] = line
+        except Exception:
+            pass
+
+def _save_keys_txt(cfg):
+    try:
+        lines = [
+            "# Epg translator ai mizouh1984 - AI Keys File",
+            "# Path: /etc/enigma2/epgtranslator_keys.txt",
+            "# Optional: plugin also works without keys using Free Auto Mode.",
+        ]
+        for k in ("gemini", "groq", "openai", "deepseek", "openrouter", "custom"):
+            lines.append("%s=%s" % (k, cfg.get("api_keys", {}).get(k, "")))
+        with open(KEYS_TXT_FILE, "w") as f:
+            f.write("\n".join(lines) + "\n")
+    except Exception:
+        pass
 
 def load_config():
     cfg = dict(DEFAULT_CONFIG)
     cfg["api_keys"] = dict(DEFAULT_CONFIG["api_keys"])
+    migrated = False
     if os.path.exists(CONFIG_FILE):
         try:
             with open(CONFIG_FILE, "r") as f:
@@ -44,9 +93,16 @@ def load_config():
                         cfg["api_keys"].update(v)
                     else:
                         cfg[k] = v
+                if not data.get("arabic_reshaping_migrated"):
+                    cfg["arabic_reshaping"] = False
+                    cfg["arabic_reshaping_migrated"] = True
+                    migrated = True
         except Exception:
             pass
+    _load_keys_txt(cfg)
     cfg["installed_version"] = PLUGIN_VERSION
+    if migrated:
+        save_config(cfg)
     return cfg
 
 def save_config(cfg):
@@ -54,8 +110,10 @@ def save_config(cfg):
         folder = os.path.dirname(CONFIG_FILE)
         if not os.path.exists(folder):
             os.makedirs(folder)
+        cfg["arabic_reshaping_migrated"] = True
         with open(CONFIG_FILE, "w") as f:
             json.dump(cfg, f, indent=2, ensure_ascii=False)
+        _save_keys_txt(cfg)
         return True
     except Exception:
         return False

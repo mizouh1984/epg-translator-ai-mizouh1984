@@ -15,22 +15,13 @@ from Components.ActionMap import ActionMap
 from Components.Label import Label
 from Components.ConfigList import ConfigListScreen
 from Components.config import ConfigSelection, ConfigText, ConfigYesNo, getConfigListEntry
-from enigma import eEPGCache, eTimer
-
-try:
-    from skin import loadSkin
-except ImportError:
-    try:
-        from enigma import loadSkin
-    except ImportError:
-        def loadSkin(*args, **kwargs):
-            pass
+from enigma import eEPGCache, eTimer, iPlayableService, loadSkin
 
 from . import PLUGIN_NAME, PLUGIN_VERSION
 from .config_manager import load_config, save_config
 from .languages import LANGUAGES, get_language_name, is_rtl_language
 from .arabic_shaper import shape_rtl_text
-from .ai_providers import PROVIDERS, translate_epg_event
+from .ai_providers import PROVIDERS, get_cached_translation, translate_epg_event
 from .updater import check_remote_version, download_and_install_ipk
 from .locale import t
 
@@ -42,6 +33,187 @@ if os.path.exists(SKIN_FILE):
     except Exception:
         pass
 
+_AUTO_SERVICE = None
+
+
+def _format_text(cfg, text, force_rtl=None):
+    if not text:
+        return ""
+    if force_rtl is None:
+        force_rtl = is_rtl_language(cfg.get("target_lang", "ar")) or cfg.get("ui_lang", "ar") == "ar"
+    # On modern Enigma2 (OpenATV 7+, OpenPLi 8+, Egami 10+, OpenBH 5+), native FriBidi/HarfBuzz
+    # renders raw UTF-8 Arabic cleanly. Legacy reshaping is only applied when explicitly enabled.
+    if force_rtl and bool(cfg.get("arabic_reshaping", False)):
+        return shape_rtl_text(text, enabled=True)
+    return text
+
+
+def _read_current_epg(session):
+    service = session.nav.getCurrentService()
+    ref = session.nav.getCurrentlyPlayingServiceReference()
+    ch_name = "Live TV"
+    if service:
+        info = service.info()
+        if info:
+            ch_name = info.getName() or ch_name
+    epg = eEPGCache.getInstance()
+    title = ""
+    short_desc = ""
+    ext_desc = ""
+    time_str = ""
+    begin_ts = 0
+    if epg and ref:
+        event = epg.lookupEventTime(ref, -1, 0)
+        if event:
+            title = event.getEventName() or ""
+            short_desc = event.getShortDescription() or ""
+            ext_desc = event.getExtendedDescription() or ""
+            begin_ts = event.getBeginTime() or 0
+            dur = event.getDuration() or 0
+            if begin_ts:
+                t1 = time.strftime("%H:%M", time.localtime(begin_ts))
+                t2 = time.strftime("%H:%M", time.localtime(begin_ts + dur))
+                time_str = "%s - %s" % (t1, t2)
+    ref_str = ref.toString() if ref else ""
+    return {
+        "ref": ref_str,
+        "begin": begin_ts,
+        "channel": ch_name,
+        "time": time_str,
+        "title": title,
+        "short": short_desc,
+        "ext": ext_desc,
+    }
+
+
+class EpgTranslatorLiveBanner(Screen):
+    def __init__(self, session):
+        Screen.__init__(self, session)
+        self["banner_engine"] = Label("")
+        self["banner_channel"] = Label("")
+        self["banner_title"] = Label("")
+        self["banner_desc"] = Label("")
+        self.hide_timer = eTimer()
+        try:
+            self.hide_conn = self.hide_timer.timeout.connect(self.hideBanner)
+        except Exception:
+            self.hide_timer.callback.append(self.hideBanner)
+
+    def showTranslated(self, cfg, channel, time_str, res, duration_sec=8):
+        lang_name = get_language_name(cfg.get("target_lang", "ar"))
+        engine = res.get("engine", "Auto")
+        self["banner_engine"].setText("%s -> %s" % (engine, lang_name))
+        ch_line = "%s  (%s)" % (channel, time_str) if time_str else channel
+        self["banner_channel"].setText(_format_text(cfg, ch_line))
+        self["banner_title"].setText(_format_text(cfg, res.get("title", "")))
+        combined = []
+        if res.get("short_desc"):
+            combined.append(res["short_desc"])
+        if res.get("ext_desc"):
+            combined.append(res["ext_desc"])
+        desc_text = u" — ".join(combined) if combined else ""
+        self["banner_desc"].setText(_format_text(cfg, desc_text))
+        self.show()
+        self.hide_timer.stop()
+        if duration_sec > 0:
+            self.hide_timer.start(int(duration_sec) * 1000, True)
+
+    def hideBanner(self):
+        self.hide_timer.stop()
+        self.hide()
+
+
+class EpgAutoTranslatorService(object):
+    def __init__(self, session):
+        self.session = session
+        self.banner = None
+        self.last_event_sig = ""
+        self.zap_timer = eTimer()
+        try:
+            self.zap_conn = self.zap_timer.timeout.connect(self._on_zap_settled)
+        except Exception:
+            self.zap_timer.callback.append(self._on_zap_settled)
+
+        self.ui_timer = eTimer()
+        try:
+            self.ui_conn = self.ui_timer.timeout.connect(self._apply_ui)
+        except Exception:
+            self.ui_timer.callback.append(self._apply_ui)
+        self._pending_ui = None
+
+        try:
+            if hasattr(session.nav, "event"):
+                session.nav.event.append(self._on_nav_event)
+        except Exception:
+            pass
+
+    def _on_nav_event(self, event):
+        try:
+            if event in (iPlayableService.evStart, iPlayableService.evUpdatedEventInfo):
+                if self.banner is not None:
+                    self.banner.hideBanner()
+                self.zap_timer.stop()
+                self.zap_timer.start(1300, True)
+        except Exception:
+            pass
+
+    def _schedule_ui(self, fn):
+        self._pending_ui = fn
+        self.ui_timer.start(40, True)
+
+    def _apply_ui(self):
+        if self._pending_ui:
+            fn = self._pending_ui
+            self._pending_ui = None
+            fn()
+
+    def _ensure_banner(self):
+        if self.banner is None:
+            try:
+                self.banner = self.session.instantiateDialog(EpgTranslatorLiveBanner)
+            except Exception:
+                self.banner = None
+        return self.banner
+
+    def _can_show_banner(self):
+        cur = getattr(self.session, "current_dialog", None)
+        if cur is None:
+            return True
+        name = cur.__class__.__name__
+        return name in ("InfoBar", "InfoBarSummary")
+
+    def _on_zap_settled(self):
+        cfg = load_config()
+        if not cfg.get("auto_translate_on_zap", True):
+            return
+        ev = _read_current_epg(self.session)
+        if not ev.get("title") and not ev.get("ext"):
+            return
+        sig = "%s|%s|%s" % (ev.get("ref", ""), ev.get("begin", 0), cfg.get("target_lang", "ar"))
+        if sig == self.last_event_sig:
+            return
+        self.last_event_sig = sig
+
+        def worker():
+            try:
+                res = translate_epg_event(cfg, ev.get("title", ""), ev.get("short", ""), ev.get("ext", ""))
+                duration = int(cfg.get("auto_banner_seconds", 8) or 0)
+                if duration <= 0:
+                    return
+                def show_ui():
+                    if not self._can_show_banner():
+                        return
+                    banner = self._ensure_banner()
+                    if banner is not None:
+                        banner.showTranslated(cfg, ev.get("channel", ""), ev.get("time", ""), res, duration_sec=duration)
+                self._schedule_ui(show_ui)
+            except Exception:
+                pass
+
+        th = threading.Thread(target=worker)
+        th.daemon = True
+        th.start()
+
 
 class EpgTranslatorSetup(ConfigListScreen, Screen):
     def __init__(self, session):
@@ -49,7 +221,7 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         self.cfg = load_config()
         self.ui_lang = self.cfg.get("ui_lang", "ar")
         self["setup_header"] = Label(self._fmt(t(self.ui_lang, "setup_title")))
-        self["hint_label"] = Label(self._fmt(u"OK / Blue: VirtualKeyBoard for Gemini, Groq, OpenAI, DeepSeek API Keys"))
+        self["hint_label"] = Label(self._fmt(t(self.ui_lang, "keys_hint")))
         self["key_red"] = Label(self._fmt(t(self.ui_lang, "btn_close")))
         self["key_green"] = Label(self._fmt(u"حفظ / Save"))
         self["key_blue"] = Label(self._fmt(u"إدخال مفتاح AI / VirtualKeyBoard"))
@@ -68,26 +240,36 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         }, -2)
 
     def _fmt(self, text):
-        return shape_rtl_text(text, enabled=self.cfg.get("arabic_reshaping", True))
+        return _format_text(self.cfg, text, force_rtl=(self.ui_lang == "ar"))
 
     def _build_items(self):
         provider_choices = [(k, v["label"]) for k, v in PROVIDERS.items()]
         lang_choices = [(code, "%s (%s)" % (name_en, code)) for (code, name_en, _native, _rtl) in LANGUAGES]
+        banner_choices = [("0", "0s (Background Cache Only)"), ("5", "5s"), ("8", "8s"), ("12", "12s"), ("15", "15s")]
 
         self.cfg_provider = ConfigSelection(default=self.cfg.get("provider", "gemini"), choices=provider_choices)
         self.cfg_model = ConfigText(default=str(self.cfg.get("model", "gemini-2.5-flash")), fixed_size=False)
         cur_key = self.cfg.get("api_keys", {}).get(self.cfg.get("provider", "gemini"), "")
         self.cfg_apikey = ConfigText(default=str(cur_key), fixed_size=False)
+        self.cfg_free_fallback = ConfigYesNo(default=bool(self.cfg.get("fallback_free_no_key", True)))
+        self.cfg_auto_zap = ConfigYesNo(default=bool(self.cfg.get("auto_translate_on_zap", True)))
+        cur_sec = str(self.cfg.get("auto_banner_seconds", 8))
+        if cur_sec not in ("0", "5", "8", "12", "15"):
+            cur_sec = "8"
+        self.cfg_banner_sec = ConfigSelection(default=cur_sec, choices=banner_choices)
         self.cfg_custom_url = ConfigText(default=str(self.cfg.get("custom_endpoint", "")), fixed_size=False)
         self.cfg_target = ConfigSelection(default=self.cfg.get("target_lang", "ar"), choices=lang_choices)
         self.cfg_ui_lang = ConfigSelection(default=self.cfg.get("ui_lang", "ar"), choices=[("ar", "العربية (Arabic)"), ("en", "English")])
-        self.cfg_arabic = ConfigYesNo(default=bool(self.cfg.get("arabic_reshaping", True)))
+        self.cfg_arabic = ConfigYesNo(default=bool(self.cfg.get("arabic_reshaping", False)))
         self.cfg_autoupdate = ConfigYesNo(default=bool(self.cfg.get("auto_update_check", True)))
         self.cfg_cache = ConfigYesNo(default=bool(self.cfg.get("cache_enabled", True)))
         self.cfg_gh_owner = ConfigText(default=str(self.cfg.get("github_owner", "mizouh1984")), fixed_size=False)
         self.cfg_gh_repo = ConfigText(default=str(self.cfg.get("github_repo", "epg-translator-ai-mizouh1984")), fixed_size=False)
 
         self.list = [
+            getConfigListEntry(self._fmt(t(self.ui_lang, "auto_zap")), self.cfg_auto_zap),
+            getConfigListEntry(self._fmt(t(self.ui_lang, "banner_sec")), self.cfg_banner_sec),
+            getConfigListEntry(self._fmt(t(self.ui_lang, "free_fallback")), self.cfg_free_fallback),
             getConfigListEntry(self._fmt(t(self.ui_lang, "provider")), self.cfg_provider),
             getConfigListEntry(self._fmt(t(self.ui_lang, "model")), self.cfg_model),
             getConfigListEntry(self._fmt(t(self.ui_lang, "api_key")), self.cfg_apikey),
@@ -120,6 +302,9 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         self.cfg["provider"] = prov
         self.cfg["model"] = self.cfg_model.value.strip() or PROVIDERS[prov]["default_model"]
         self.cfg.setdefault("api_keys", {})[prov] = self.cfg_apikey.value.strip()
+        self.cfg["fallback_free_no_key"] = bool(self.cfg_free_fallback.value)
+        self.cfg["auto_translate_on_zap"] = bool(self.cfg_auto_zap.value)
+        self.cfg["auto_banner_seconds"] = int(self.cfg_banner_sec.value)
         self.cfg["custom_endpoint"] = self.cfg_custom_url.value.strip()
         self.cfg["target_lang"] = self.cfg_target.value
         self.cfg["ui_lang"] = self.cfg_ui_lang.value
@@ -180,11 +365,7 @@ class EpgTranslatorMain(Screen):
         self.onLayoutFinish.append(self._initScreen)
 
     def _fmt(self, text, force_rtl=None):
-        if force_rtl is None:
-            force_rtl = is_rtl_language(self.cfg.get("target_lang", "ar")) or self.ui_lang == "ar"
-        if force_rtl and self.cfg.get("arabic_reshaping", True):
-            return shape_rtl_text(text, enabled=True)
-        return text
+        return _format_text(self.cfg, text, force_rtl=force_rtl)
 
     def _refreshLabels(self):
         self.cfg = load_config()
@@ -192,62 +373,45 @@ class EpgTranslatorMain(Screen):
         self["header_title"].setText(self._fmt(t(self.ui_lang, "title"), force_rtl=(self.ui_lang == "ar")))
         self["orig_header"].setText(t(self.ui_lang, "original_epg"))
         self["trans_header"].setText(self._fmt(t(self.ui_lang, "translated_epg")))
-        self["key_red"].setText(self._fmt(t(self.ui_lang, "btn_close")))
-        self["key_green"].setText(self._fmt(t(self.ui_lang, "btn_translate")))
-        self["key_yellow"].setText(self._fmt(t(self.ui_lang, "btn_update")))
-        self["key_blue"].setText(self._fmt(t(self.ui_lang, "btn_setup")))
-        prov = self.cfg.get("provider", "gemini").upper()
+        self["key_red"].setText(self._fmt(t(self.ui_lang, "btn_close"), force_rtl=(self.ui_lang == "ar")))
+        self["key_green"].setText(self._fmt(t(self.ui_lang, "btn_translate"), force_rtl=(self.ui_lang == "ar")))
+        self["key_yellow"].setText(self._fmt(t(self.ui_lang, "btn_update"), force_rtl=(self.ui_lang == "ar")))
+        self["key_blue"].setText(self._fmt(t(self.ui_lang, "btn_setup"), force_rtl=(self.ui_lang == "ar")))
+        prov = self.cfg.get("provider", "gemini")
+        has_key = bool(self.cfg.get("api_keys", {}).get(prov, "").strip())
+        mode_label = prov.upper() if (prov != "free" and has_key) else "FREE AUTO"
         lang_name = get_language_name(self.cfg.get("target_lang", "ar"))
-        self["provider_status"].setText("AI: %s -> %s" % (prov, lang_name))
+        self["provider_status"].setText("%s -> %s" % (mode_label, lang_name))
 
     def _initScreen(self):
         self._refreshLabels()
         self._loadCurrentChannelEpg()
-        self.startTranslation()
+        cached = get_cached_translation(
+            self.cfg,
+            self.current_event.get("title", ""),
+            self.current_event.get("short", ""),
+            self.current_event.get("ext", "")
+        )
+        if cached:
+            self["trans_title"].setText(self._fmt(cached.get("title", "")))
+            self["trans_short"].setText(self._fmt(cached.get("short_desc", "")))
+            self["trans_ext"].setText(self._fmt(cached.get("ext_desc", "")))
+        else:
+            self.startTranslation()
 
     def _loadCurrentChannelEpg(self):
-        service = self.session.nav.getCurrentService()
-        ref = self.session.nav.getCurrentlyPlayingServiceReference()
-        ch_name = "Live TV"
-        if service:
-            info = service.info()
-            if info:
-                ch_name = info.getName() or ch_name
-        epg = eEPGCache.getInstance()
-        title = ""
-        short_desc = ""
-        ext_desc = ""
-        time_str = ""
-        if epg and ref:
-            event = epg.lookupEventTime(ref, -1, 0)
-            if event:
-                title = event.getEventName() or ""
-                short_desc = event.getShortDescription() or ""
-                ext_desc = event.getExtendedDescription() or ""
-                begin = event.getBeginTime()
-                dur = event.getDuration()
-                if begin:
-                    t1 = time.strftime("%H:%M", time.localtime(begin))
-                    t2 = time.strftime("%H:%M", time.localtime(begin + dur))
-                    time_str = "%s - %s" % (t1, t2)
-
-        self.current_event = {
-            "channel": ch_name,
-            "time": time_str,
-            "title": title,
-            "short": short_desc,
-            "ext": ext_desc,
-        }
-        self["channel_name"].setText(self._fmt(ch_name))
-        self["event_time"].setText(time_str)
-        if not title and not short_desc and not ext_desc:
+        ev = _read_current_epg(self.session)
+        self.current_event = ev
+        self["channel_name"].setText(self._fmt(ev["channel"]))
+        self["event_time"].setText(ev["time"])
+        if not ev["title"] and not ev["short"] and not ev["ext"]:
             self["orig_title"].setText(t(self.ui_lang, "no_epg"))
             self["orig_short"].setText("")
             self["orig_ext"].setText("")
         else:
-            self["orig_title"].setText(title)
-            self["orig_short"].setText(short_desc)
-            self["orig_ext"].setText(ext_desc)
+            self["orig_title"].setText(ev["title"])
+            self["orig_short"].setText(ev["short"])
+            self["orig_ext"].setText(ev["ext"])
 
     def _schedule_ui(self, fn):
         self._pending_ui_fn = fn
@@ -281,8 +445,6 @@ class EpgTranslatorMain(Screen):
                 self._schedule_ui(apply_ok)
             except Exception as exc:
                 msg = str(exc)
-                if "MISSING_API_KEY" in msg:
-                    msg = t(self.ui_lang, "no_key")
                 def apply_err():
                     self["trans_title"].setText(self._fmt(msg))
                 self._schedule_ui(apply_err)
@@ -369,11 +531,26 @@ def main(session, **kwargs):
     session.open(EpgTranslatorMain)
 
 
+def onSessionStart(reason, **kwargs):
+    global _AUTO_SERVICE
+    if reason == 0 and "session" in kwargs and _AUTO_SERVICE is None:
+        try:
+            _AUTO_SERVICE = EpgAutoTranslatorService(kwargs["session"])
+        except Exception:
+            pass
+
+
 def Plugins(**kwargs):
     return [
         PluginDescriptor(
             name=PLUGIN_NAME,
-            description="Full HD AI EPG Translator (Gemini, Groq, OpenAI) with Online OTA Updater",
+            description="Auto & AI Full HD EPG Translator (Works with or without API keys)",
+            where=PluginDescriptor.WHERE_SESSIONSTART,
+            fnc=onSessionStart
+        ),
+        PluginDescriptor(
+            name=PLUGIN_NAME,
+            description="Full HD Auto & AI EPG Translator (Gemini, Groq, OpenAI, Free Mode)",
             where=[PluginDescriptor.WHERE_PLUGINMENU, PluginDescriptor.WHERE_EXTENSIONSMENU],
             fnc=main
         ),

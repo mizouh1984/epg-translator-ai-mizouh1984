@@ -1,8 +1,8 @@
 {
   "plugin": "Epg translator ai mizouh1984",
   "package": "enigma2-plugin-extensions-epgtranslator-ai-mizouh1984",
-  "version": "1.0.1",
-  "changelog": "تحديث 1.0.1: توحيد مسارات حزمة IPK في version.json و release.yml لمنع أخطاء 404، وتحسين التثبيت التلقائي عبر opkg --force-reinstall.",
-  "ipk_url": "https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest/download/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.1_all.ipk",
+  "version": "1.0.2",
+  "changelog": "تحديث 1.0.2: إصلاح عرض اللغة العربية الأصلي في Enigma2، الترجمة التلقائية الفورية عند الوقوف على القناة عبر شريط OSD تلقائي، العمل بدون مفتاح أو مع مفاتيح AI، وإضافة مسار /etc/enigma2/epgtranslator_keys.txt.",
+  "ipk_url": "https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest/download/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.2_all.ipk",
   "min_enigma2_python": "2.7 / 3.9+"
 }

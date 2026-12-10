@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuild enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.1_all.ipk locally on Linux / macOS / WSL
+# Rebuild enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.2_all.ipk locally on Linux / macOS / WSL
 # Package name is read directly from CONTROL/control (enigma2-plugin-extensions-epgtranslator-ai-mizouh1984)
 # while GitHub repository is mizouh1984/epg-translator-ai-mizouh1984.
 set -e

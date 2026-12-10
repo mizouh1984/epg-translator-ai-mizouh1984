@@ -7,6 +7,7 @@ cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
   "model": "gemini-2.5-flash",
   "custom_endpoint": "https://api.openai.com/v1/chat/completions",
   "api_keys": {
+    "free": "",
     "gemini": "",
     "groq": "",
     "openai": "",
@@ -17,13 +18,30 @@ cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
   "target_lang": "ar",
   "ui_lang": "ar",
   "auto_update_check": true,
-  "arabic_reshaping": true,
+  "arabic_reshaping": false,
+  "arabic_reshaping_migrated": true,
   "cache_enabled": true,
+  "auto_translate_on_zap": true,
+  "auto_banner_seconds": 8,
+  "fallback_free_no_key": true,
   "github_owner": "mizouh1984",
   "github_repo": "epg-translator-ai-mizouh1984",
   "github_branch": "main"
 }
 EOF
 fi
-echo "Epg translator ai mizouh1984 v1.0.1 installed successfully!"
+if [ ! -f /etc/enigma2/epgtranslator_keys.txt ]; then
+cat << 'EOF' > /etc/enigma2/epgtranslator_keys.txt
+# Epg translator ai mizouh1984 - AI API Keys File
+# Optional: The plugin works WITHOUT keys using Free Auto Mode too!
+# Paste your key(s) after '=' and save:
+gemini=
+groq=
+openai=
+deepseek=
+openrouter=
+custom=
+EOF
+fi
+echo "Epg translator ai mizouh1984 v1.0.2 installed successfully!"
 exit 0
