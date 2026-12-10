@@ -52,56 +52,12 @@
 </head>
 <body class="bg-navy-950 text-slate-200 font-sans antialiased selection:bg-cyan-500 selection:text-navy-950 overflow-x-hidden">
 
-    <!-- Toast Notification (Replaces alert) -->
+    <!-- Toast Notification -->
     <div id="toast" class="fixed bottom-6 left-6 z-50 transform translate-y-24 opacity-0 transition-all duration-300 flex items-center gap-3 bg-slate-900/95 backdrop-blur-md text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-cyan-500/40">
         <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
             <i class="fa-solid fa-check"></i>
         </div>
         <span id="toast-msg" class="font-semibold text-sm">تم النسخ إلى الحافظة بنجاح!</span>
-    </div>
-
-    <!-- Export Modal (Excluded when exporting clean HTML) -->
-    <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-        <div class="bg-navy-900 border border-slate-700/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
-            <button onclick="closeExportModal()" class="absolute top-4 left-4 w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-            <div class="flex items-center gap-3 mb-4">
-                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center text-white text-xl shadow-lg">
-                    <i class="fa-brands fa-github"></i>
-                </div>
-                <div>
-                    <h3 class="font-bold text-lg text-white">تصدير ملف index.html لـ GitHub Pages</h3>
-                    <p class="text-xs text-slate-400 font-mono" dir="ltr">mizouh1984/epg-translator-ai-mizouh1984</p>
-                </div>
-            </div>
-            <p class="text-sm text-slate-300 leading-relaxed mb-5">
-                احصل على النسخة النظيفة والنهائية من ملف <code class="text-cyan-400 font-mono">index.html</code> (بدون أزرار التصدير العائمة) لرفعها مباشرة إلى مستودعك وتفعيل GitHub Pages.
-            </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
-                <button onclick="downloadCleanHTML()" class="py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-navy-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 transition cursor-pointer">
-                    <i class="fa-solid fa-file-arrow-down text-base"></i>
-                    <span>تحميل ملف index.html</span>
-                </button>
-                <button onclick="copyCleanHTML()" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
-                    <i class="fa-regular fa-copy text-base"></i>
-                    <span>نسخ الكود بالكامل</span>
-                </button>
-            </div>
-            <div class="p-3.5 rounded-xl bg-navy-950 border border-slate-800 text-xs text-slate-400 space-y-1">
-                <div class="font-bold text-slate-300 mb-1"><i class="fa-solid fa-circle-info text-cyan-400 ml-1"></i> خطوات النشر السريعة:</div>
-                <p>1. ارفع ملف <span class="font-mono text-slate-200">index.html</span> إلى الفرع الرئيسي <span class="font-mono text-emerald-400">main</span> في مستودعك.</p>
-                <p>2. اذهب إلى <span class="font-mono text-slate-200">Settings &rarr; Pages</span> واختر <span class="font-mono text-cyan-400">Deploy from a branch (main)</span>.</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- Floating Export Trigger Button -->
-    <div id="floating-export-wrapper" class="fixed bottom-6 right-6 z-40">
-        <button onclick="openExportModal()" class="group flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white font-bold text-xs sm:text-sm shadow-2xl shadow-purple-600/30 border border-white/15 transition transform hover:scale-105 cursor-pointer">
-            <i class="fa-solid fa-rocket text-base group-hover:animate-bounce"></i>
-            <span>تصدير الموقع لـ GitHub</span>
-        </button>
     </div>
 
     <!-- Navbar -->
@@ -118,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2">
                         <span class="font-mono font-bold text-sm sm:text-base md:text-lg text-white truncate tracking-tight" dir="ltr">epg-translator-ai-mizouh1984</span>
-                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">v1.0.0</span>
+                        <span id="nav-version-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">v1.0.6</span>
                     </div>
                     <p class="text-xs text-slate-400 hidden md:block">Enigma2 AI EPG Real-Time Translator • By <span class="text-cyan-400 font-mono">mizouh1984</span></p>
                 </div>
@@ -138,7 +94,7 @@
                 <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984" target="_blank" rel="noopener" class="p-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-200 border border-slate-700/80 transition" title="المستودع على GitHub">
                     <i class="fa-brands fa-github text-lg"></i>
                 </a>
-                <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest" target="_blank" rel="noopener" class="px-3.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-navy-950 font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition">
+                <a id="nav-download-btn" href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest" target="_blank" rel="noopener" class="px-3.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-navy-950 font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition">
                     <i class="fa-solid fa-download"></i>
                     <span>تحميل IPK</span>
                 </a>
@@ -179,9 +135,9 @@
 
                     <!-- Primary Action Buttons -->
                     <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 mb-8">
-                        <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest" target="_blank" rel="noopener" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-navy-950 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-xl shadow-cyan-500/20 transition transform hover:-translate-y-0.5">
+                        <a id="hero-download-btn" href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest" target="_blank" rel="noopener" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-navy-950 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-xl shadow-cyan-500/20 transition transform hover:-translate-y-0.5">
                             <i class="fa-solid fa-box-open text-lg"></i>
-                            <span>تحميل ملف IPK المباشر</span>
+                            <span id="hero-download-label">تحميل ملف IPK المباشر (v1.0.6)</span>
                         </a>
                         <button onclick="copyQuickInstall()" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white border border-slate-700 hover:border-cyan-500/50 font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition cursor-pointer">
                             <i class="fa-solid fa-terminal text-cyan-400"></i>
@@ -197,7 +153,7 @@
                         </span>
                         <span class="flex items-center gap-1.5 bg-navy-900/90 px-3 py-1.5 rounded-lg border border-slate-800">
                             <i class="fa-solid fa-code-branch text-emerald-400"></i>
-                            Release: <strong class="text-emerald-400">v1.0.0</strong>
+                            Release: <strong id="meta-version" class="text-emerald-400">v1.0.6</strong>
                         </span>
                         <span class="flex items-center gap-1.5 bg-navy-900/90 px-3 py-1.5 rounded-lg border border-slate-800">
                             <i class="fa-solid fa-scale-balanced text-cyan-400"></i>
@@ -458,10 +414,10 @@
                         </a>
                     </div>
                     <p class="text-xs sm:text-sm text-slate-400 mb-4 leading-relaxed">
-                        انقل ملف الحزمة <code class="text-amber-300 font-mono" dir="ltr">enigma2-plugin-extensions-epg-translator-ai-mizouh1984_1.0.0_all.ipk</code> إلى مجلد <code class="text-cyan-400 font-mono" dir="ltr">/tmp</code> في جهازك عبر FTP، ثم نفذ الأمر التالي:
+                        انقل ملف الحزمة <code id="manual-pkg-name" class="text-amber-300 font-mono" dir="ltr">enigma2-plugin-extensions-epg-translator-ai-mizouh1984_1.0.6_all.ipk</code> إلى مجلد <code class="text-cyan-400 font-mono" dir="ltr">/tmp</code> في جهازك عبر FTP، ثم نفذ الأمر التالي:
                     </p>
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-navy-950 border border-slate-800" dir="ltr">
-                        <code id="manual-ipk-cmd" class="font-mono text-xs sm:text-sm text-slate-200 break-all">opkg install --force-overwrite /tmp/enigma2-plugin-extensions-epg-translator-ai-mizouh1984_1.0.0_all.ipk</code>
+                        <code id="manual-ipk-cmd" class="font-mono text-xs sm:text-sm text-slate-200 break-all">opkg install --force-overwrite /tmp/enigma2-plugin-extensions-epg-translator-ai-mizouh1984_1.0.6_all.ipk</code>
                         <button onclick="copyManualCmd()" class="shrink-0 px-3.5 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 text-slate-200 border border-slate-700 font-sans font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
                             <i class="fa-regular fa-copy"></i>
                             <span>نسخ</span>
@@ -551,7 +507,7 @@
                             <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-cyan-500/30 text-cyan-300 font-bold">OpenATV (6.4 / 7.x)</span>
                             <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-emerald-500/30 text-emerald-300 font-bold">OpenPLi (8.x / 9.x)</span>
                             <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-purple-500/30 text-purple-300 font-bold">OpenBH (5.x)</span>
-                            <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-sky-500/30 text-sky-300 font-bold">Egami (10.x)</span>
+                            <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-sky-500/30 text-sky-300 font-bold">Egami (10.x / 11.x)</span>
                             <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-amber-500/30 text-amber-300 font-bold">SatDreamGr</span>
                             <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-slate-700 text-slate-300 font-bold">Pure2 • VTi • OpenViX</span>
                         </div>
@@ -564,7 +520,7 @@
                             <span>المعماريات والبيئات المدعومة</span>
                         </h3>
                         <p class="text-sm text-slate-400 mb-6">
-                            حزمة موحدة (<span class="font-mono text-emerald-400">_all.ipk</span>) تدعم كافة المعالجات وإصدارات بايثون:
+                            حزمة موحدة (<span class="font-mono text-emerald-400">_all.ipk / _all.deb</span>) تدعم كافة المعالجات وإصدارات بايثون:
                         </p>
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-center text-xs" dir="ltr">
                             <div class="p-3 rounded-xl bg-navy-950 border border-slate-800">
@@ -601,34 +557,52 @@
                 </h2>
             </div>
 
-            <div class="space-y-4">
-                <!-- Release v1.0.0 Accordion -->
+            <div id="releases-list" class="space-y-4">
+                <!-- Release v1.0.6 Accordion -->
                 <details class="group rounded-2xl bg-navy-900 border border-slate-800 open:border-cyan-500/40 transition shadow-lg" open>
                     <summary class="flex items-center justify-between p-5 sm:p-6 cursor-pointer list-none">
                         <div class="flex flex-wrap items-center gap-3">
                             <span class="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono font-bold text-sm" dir="ltr">
-                                v1.0.0
+                                v1.0.6
                             </span>
-                            <h3 class="font-bold text-white text-base sm:text-lg">الإصدار الأول الرسمي (Initial Release)</h3>
+                            <h3 class="font-bold text-white text-base sm:text-lg">تحديث الاستقرار والترجمة التلقائية عند التنقل (Live Banner)</h3>
                             <span class="text-xs px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 font-semibold">Latest</span>
                         </div>
                         <i class="fa-solid fa-chevron-down text-slate-400 group-open:rotate-180 transition-transform"></i>
                     </summary>
                     <div class="px-5 sm:px-6 pb-6 pt-2 border-t border-slate-800/80 text-sm text-slate-300 space-y-3">
                         <ul class="space-y-2 list-disc list-inside text-slate-300 leading-relaxed">
-                            <li>إطلاق النسخة الأولى من بلوجن <code class="text-cyan-400 font-mono" dir="ltr">epg-translator-ai-mizouh1984</code>.</li>
-                            <li>دعم الترجمة الفورية بالذكاء الاصطناعي عبر <strong class="text-white">Google Gemini API</strong> و <strong class="text-white">OpenAI API</strong> ومحرك الترجمة المجاني.</li>
-                            <li>نظام تخزين مؤقت محلي (<span class="font-mono text-emerald-400">SQLite / JSON Cache</span>) لتسريع عرض الترجمة وتقليل استهلاك الـ API.</li>
-                            <li>معالجة غير متزامنة في الخلفية لمنع تجمد واجهة Enigma2 أثناء جلب الترجمة.</li>
-                            <li>تصميم واجهة <span class="font-mono text-purple-400">Full HD (1920x1080)</span> متوافقة مع الخطوط العربية وتشكيل الحروف بشكل سليم.</li>
-                            <li>توفير سكربت تثبيت تلقائي <code class="font-mono text-amber-300" dir="ltr">installer.sh</code> متوافق مع Python 2 و Python 3.</li>
+                            <li>إضافة شريط الترجمة الحي التلقائي (<span class="font-mono text-cyan-400">Live EPG Banner</span>) عند التنقل بين القنوات مع إمكانية ضبط مدة الظهور.</li>
+                            <li>تحسين نظام التحديثات الأونلاين (<span class="font-mono text-emerald-400">OTA Update</span>) وتوافق تحميل السكن على صور EGAMI و OpenATV و OpenPLi.</li>
+                            <li>دعم الوضع المجاني التلقائي (<span class="font-mono text-amber-300">FREE AUTO</span>) للترجمة الفورية بدون الحاجة لمفتاح API.</li>
+                            <li>تخزين مؤقت ذكي لمنع تكرار طلبات الترجمة وتسريع عرض النصوص على الشاشة.</li>
                         </ul>
                         <div class="pt-3 flex flex-wrap items-center gap-3">
-                            <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/tag/v1.0.0" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-cyan-400 border border-slate-700 text-xs font-bold transition">
+                            <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/tag/v1.0.6" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-cyan-400 border border-slate-700 text-xs font-bold transition">
                                 <i class="fa-solid fa-tag"></i>
-                                <span>عرض الإصدار على GitHub</span>
+                                <span>عرض الإصدار v1.0.6 على GitHub</span>
                             </a>
                         </div>
+                    </div>
+                </details>
+
+                <!-- Release v1.0.0 Accordion -->
+                <details class="group rounded-2xl bg-navy-900 border border-slate-800 open:border-cyan-500/40 transition shadow-lg">
+                    <summary class="flex items-center justify-between p-5 sm:p-6 cursor-pointer list-none">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <span class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-mono font-bold text-sm" dir="ltr">
+                                v1.0.0
+                            </span>
+                            <h3 class="font-bold text-white text-base sm:text-lg">الإصدار الأول الرسمي (Initial Release)</h3>
+                        </div>
+                        <i class="fa-solid fa-chevron-down text-slate-400 group-open:rotate-180 transition-transform"></i>
+                    </summary>
+                    <div class="px-5 sm:px-6 pb-6 pt-2 border-t border-slate-800/80 text-sm text-slate-300 space-y-3">
+                        <ul class="space-y-2 list-disc list-inside text-slate-300 leading-relaxed">
+                            <li>إطلاق النسخة الأولى من بلوجن <code class="text-cyan-400 font-mono" dir="ltr">epg-translator-ai-mizouh1984</code>.</li>
+                            <li>دعم الترجمة الفورية بالذكاء الاصطناعي عبر <strong class="text-white">Google Gemini API</strong> و <strong class="text-white">OpenAI API</strong>.</li>
+                            <li>تصميم واجهة <span class="font-mono text-purple-400">Full HD (1920x1080)</span> متوافقة مع الخطوط العربية.</li>
+                        </ul>
                     </div>
                 </details>
             </div>
@@ -666,14 +640,15 @@
         </div>
     </footer>
 
-    <!-- Interactive JavaScript -->
+    <!-- Interactive JavaScript with Dynamic GitHub Releases Sync -->
     <script>
-        const WGET_CMD = 'wget -q "--no-check-certificate" https://raw.githubusercontent.com/mizouh1984/epg-translator-ai-mizouh1984/main/installer.sh -O - | /bin/sh';
-        const CURL_CMD = 'curl -kLs https://raw.githubusercontent.com/mizouh1984/epg-translator-ai-mizouh1984/main/installer.sh | /bin/sh';
-        const MANUAL_CMD = 'opkg install --force-overwrite /tmp/enigma2-plugin-extensions-epg-translator-ai-mizouh1984_1.0.0_all.ipk';
+        const REPO_OWNER = 'mizouh1984';
+        const REPO_NAME = 'epg-translator-ai-mizouh1984';
+        const WGET_CMD = `wget -q "--no-check-certificate" https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main/installer.sh -O - | /bin/sh`;
+        const CURL_CMD = `curl -kLs https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main/installer.sh | /bin/sh`;
+        let manualCmd = 'opkg install --force-overwrite /tmp/enigma2-plugin-extensions-epg-translator-ai-mizouh1984_1.0.6_all.ipk';
         let currentCmd = WGET_CMD;
 
-        // Show Toast Notification
         function showToast(message) {
             const toast = document.getElementById('toast');
             const msgEl = document.getElementById('toast-msg');
@@ -684,8 +659,15 @@
             }, 3000);
         }
 
-        // Clipboard Copy Utility (Works inside iFrames)
         function copyToClipboard(text, successMsg) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+            } else {
+                fallbackCopy(text, successMsg);
+            }
+        }
+
+        function fallbackCopy(text, successMsg) {
             const textarea = document.createElement('textarea');
             textarea.value = text;
             textarea.style.position = 'fixed';
@@ -701,7 +683,6 @@
             document.body.removeChild(textarea);
         }
 
-        // Switch wget / curl
         function switchInstallCmd(type) {
             const tabWget = document.getElementById('tab-wget');
             const tabCurl = document.getElementById('tab-curl');
@@ -728,54 +709,45 @@
         }
 
         function copyManualCmd() {
-            copyToClipboard(MANUAL_CMD, 'تم نسخ أمر تثبيت حزمة IPK!');
+            copyToClipboard(manualCmd, 'تم نسخ أمر تثبيت حزمة IPK!');
         }
 
-        // Export Modal Controls
-        function openExportModal() {
-            const modal = document.getElementById('export-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
+        // Auto-sync latest version and IPK asset from GitHub API
+        async function syncLatestRelease() {
+            try {
+                const res = await fetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`);
+                if (!res.ok) return;
+                const data = await res.json();
+                const tag = data.tag_name || 'v1.0.6';
+                const cleanVer = tag.replace(/^v/i, '');
 
-        function closeExportModal() {
-            const modal = document.getElementById('export-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
+                const navBadge = document.getElementById('nav-version-badge');
+                const metaVer = document.getElementById('meta-version');
+                const heroLabel = document.getElementById('hero-download-label');
+                if (navBadge) navBadge.textContent = tag;
+                if (metaVer) metaVer.textContent = tag;
+                if (heroLabel) heroLabel.textContent = `تحميل ملف IPK المباشر (${tag})`;
 
-        // Generate Clean Standalone index.html without Export UI
-        function getStandaloneHTML() {
-            const clone = document.documentElement.cloneNode(true);
-            const exportModal = clone.querySelector('#export-modal');
-            const floatingBtn = clone.querySelector('#floating-export-wrapper');
-            const toastEl = clone.querySelector('#toast');
-            if (exportModal) exportModal.remove();
-            if (floatingBtn) floatingBtn.remove();
-            if (toastEl) {
-                toastEl.classList.add('translate-y-24', 'opacity-0');
+                const assets = Array.isArray(data.assets) ? data.assets : [];
+                const ipkAsset = assets.find(a => a.name && a.name.endsWith('.ipk'));
+                if (ipkAsset) {
+                    const navBtn = document.getElementById('nav-download-btn');
+                    const heroBtn = document.getElementById('hero-download-btn');
+                    const pkgNameEl = document.getElementById('manual-pkg-name');
+                    const manualCmdEl = document.getElementById('manual-ipk-cmd');
+
+                    if (navBtn) navBtn.href = ipkAsset.browser_download_url;
+                    if (heroBtn) heroBtn.href = ipkAsset.browser_download_url;
+                    if (pkgNameEl) pkgNameEl.textContent = ipkAsset.name;
+                    manualCmd = `opkg install --force-overwrite /tmp/${ipkAsset.name}`;
+                    if (manualCmdEl) manualCmdEl.textContent = manualCmd;
+                }
+            } catch (err) {
+                // Keep default v1.0.6 fallback values
             }
-            return '<!DOCTYPE html>\n' + clone.outerHTML;
         }
 
-        function downloadCleanHTML() {
-            const htmlContent = getStandaloneHTML();
-            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'index.html';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('بدأ تحميل ملف index.html الجاهز للرفع على GitHub!');
-        }
-
-        function copyCleanHTML() {
-            const htmlContent = getStandaloneHTML();
-            copyToClipboard(htmlContent, 'تم نسخ كود index.html بالكامل!');
-        }
+        document.addEventListener('DOMContentLoaded', syncLatestRelease);
     </script>
 </body>
 </html>
