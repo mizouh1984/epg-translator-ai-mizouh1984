@@ -15,7 +15,17 @@ from Components.ActionMap import ActionMap
 from Components.Label import Label
 from Components.ConfigList import ConfigListScreen
 from Components.config import ConfigSelection, ConfigText, ConfigYesNo, getConfigListEntry
-from enigma import eEPGCache, eTimer, iPlayableService, loadSkin
+from enigma import eEPGCache, eTimer
+
+try:
+    from enigma import iPlayableService
+except Exception:
+    iPlayableService = None
+
+try:
+    from skin import loadSkin
+except Exception:
+    loadSkin = None
 
 from . import PLUGIN_NAME, PLUGIN_VERSION
 from .config_manager import load_config, save_config
@@ -27,7 +37,7 @@ from .locale import t
 
 PLUGIN_DIR = os.path.dirname(__file__)
 SKIN_FILE = os.path.join(PLUGIN_DIR, "skin_fhd.xml")
-if os.path.exists(SKIN_FILE):
+if loadSkin is not None and os.path.exists(SKIN_FILE):
     try:
         loadSkin(SKIN_FILE)
     except Exception:
@@ -87,6 +97,16 @@ def _read_current_epg(session):
 
 
 class EpgTranslatorLiveBanner(Screen):
+    skin = """<screen name="EpgTranslatorLiveBanner" position="110,720" size="1700,300" title="Live EPG Banner" flags="wfNoBorder" zPosition="10" backgroundColor="#0b111e">
+    <eLabel position="0,0" size="1700,4" backgroundColor="#f59e0b" zPosition="1" />
+    <eLabel position="0,4" size="1700,58" backgroundColor="#111a2e" zPosition="-1" />
+    <widget name="banner_engine" position="28,12" size="640,42" font="Regular;22" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
+    <widget name="banner_channel" position="680,12" size="992,42" font="Regular;26" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <eLabel position="0,62" size="1700,1" backgroundColor="#1e293b" zPosition="1" />
+    <widget name="banner_title" position="32,74" size="1636,54" font="Regular;32" halign="right" valign="center" foregroundColor="#ffffff" transparent="1" />
+    <widget name="banner_desc" position="32,134" size="1636,150" font="Regular;25" halign="right" valign="top" foregroundColor="#e2e8f0" transparent="1" />
+  </screen>"""
+
     def __init__(self, session):
         Screen.__init__(self, session)
         self["banner_engine"] = Label("")
@@ -149,7 +169,7 @@ class EpgAutoTranslatorService(object):
 
     def _on_nav_event(self, event):
         try:
-            if event in (iPlayableService.evStart, iPlayableService.evUpdatedEventInfo):
+            if iPlayableService is not None and event in (iPlayableService.evStart, iPlayableService.evUpdatedEventInfo):
                 if self.banner is not None:
                     self.banner.hideBanner()
                 self.zap_timer.stop()
@@ -216,6 +236,24 @@ class EpgAutoTranslatorService(object):
 
 
 class EpgTranslatorSetup(ConfigListScreen, Screen):
+    skin = """<screen name="EpgTranslatorSetup" position="0,0" size="1920,1080" title="Epg translator ai mizouh1984 Setup" flags="wfNoBorder" backgroundColor="#0b111e">
+    <eLabel position="0,0" size="1920,108" backgroundColor="#111a2e" zPosition="-1" />
+    <eLabel position="0,108" size="1920,2" backgroundColor="#1e293b" zPosition="1" />
+    <widget name="setup_header" position="60,22" size="1800,64" font="Regular;34" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+
+    <eLabel position="120,145" size="1680,775" backgroundColor="#111a2e" zPosition="-1" />
+    <widget name="config" position="160,175" size="1600,640" itemHeight="52" font="Regular;26" scrollbarMode="showOnDemand" transparent="1" />
+    <widget name="hint_label" position="160,830" size="1600,72" font="Regular;24" halign="right" valign="center" foregroundColor="#fbbf24" transparent="1" />
+
+    <eLabel position="0,972" size="1920,108" backgroundColor="#0e1628" zPosition="-1" />
+    <eLabel position="90,1004" size="26,38" backgroundColor="#ef4444" zPosition="1" />
+    <widget name="key_red" position="130,1000" size="400,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <eLabel position="590,1004" size="26,38" backgroundColor="#10b981" zPosition="1" />
+    <widget name="key_green" position="630,1000" size="400,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <eLabel position="1090,1004" size="26,38" backgroundColor="#3b82f6" zPosition="1" />
+    <widget name="key_blue" position="1130,1000" size="500,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+  </screen>"""
+
     def __init__(self, session):
         Screen.__init__(self, session)
         self.cfg = load_config()
@@ -321,6 +359,53 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
 
 
 class EpgTranslatorMain(Screen):
+    skin = """<screen name="EpgTranslatorMain" position="0,0" size="1920,1080" title="Epg translator ai mizouh1984" flags="wfNoBorder" backgroundColor="#0b111e">
+    <!-- Top Broadcast Header -->
+    <eLabel position="0,0" size="1920,108" backgroundColor="#111a2e" zPosition="-1" />
+    <eLabel position="0,108" size="1920,2" backgroundColor="#1e293b" zPosition="1" />
+    <widget name="header_title" position="540,22" size="1320,64" font="Regular;34" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <widget name="version_label" position="60,28" size="460,52" font="Regular;22" halign="left" valign="center" foregroundColor="#f59e0b" transparent="1" />
+
+    <!-- Channel & Status Bar -->
+    <eLabel position="60,132" size="1800,102" backgroundColor="#131d33" zPosition="-1" />
+    <eLabel position="60,132" size="1800,1" backgroundColor="#1e293b" zPosition="1" />
+    <widget name="channel_name" position="960,144" size="870,44" font="Regular;32" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="event_time" position="960,192" size="870,32" font="Regular;22" halign="right" valign="center" foregroundColor="#94a3b8" transparent="1" />
+    <widget name="provider_status" position="90,152" size="840,62" font="Regular;24" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
+
+    <!-- Dual EPG Panels: Original (Left) & Auto/AI Translated (Right) -->
+    <eLabel position="60,256" size="880,690" backgroundColor="#111a2e" zPosition="-1" />
+    <eLabel position="980,256" size="880,690" backgroundColor="#111a2e" zPosition="-1" />
+    <eLabel position="60,320" size="880,1" backgroundColor="#1e293b" zPosition="1" />
+    <eLabel position="980,320" size="880,1" backgroundColor="#1e293b" zPosition="1" />
+
+    <widget name="orig_header" position="88,266" size="824,46" font="Regular;26" halign="left" valign="center" foregroundColor="#94a3b8" transparent="1" />
+    <widget name="orig_title" position="88,338" size="824,90" font="Regular;30" halign="left" valign="top" foregroundColor="#e2e8f0" transparent="1" />
+    <widget name="orig_short" position="88,436" size="824,72" font="Regular;24" halign="left" valign="top" foregroundColor="#94a3b8" transparent="1" />
+    <widget name="orig_ext" position="88,522" size="824,400" font="Regular;26" halign="left" valign="top" foregroundColor="#cbd5e1" transparent="1" />
+
+    <widget name="trans_header" position="1008,266" size="824,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="trans_title" position="1008,338" size="824,90" font="Regular;32" halign="right" valign="top" foregroundColor="#ffffff" transparent="1" />
+    <widget name="trans_short" position="1008,436" size="824,72" font="Regular;24" halign="right" valign="top" foregroundColor="#fbbf24" transparent="1" />
+    <widget name="trans_ext" position="1008,522" size="824,400" font="Regular;28" halign="right" valign="top" foregroundColor="#f1f5f9" transparent="1" />
+
+    <!-- Bottom Remote Key Bar (Red / Green / Yellow / Blue) -->
+    <eLabel position="0,972" size="1920,108" backgroundColor="#0e1628" zPosition="-1" />
+    <eLabel position="0,972" size="1920,2" backgroundColor="#1e293b" zPosition="1" />
+
+    <eLabel position="90,1004" size="26,38" backgroundColor="#ef4444" zPosition="1" />
+    <widget name="key_red" position="130,1000" size="340,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+
+    <eLabel position="530,1004" size="26,38" backgroundColor="#10b981" zPosition="1" />
+    <widget name="key_green" position="570,1000" size="360,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+
+    <eLabel position="990,1004" size="26,38" backgroundColor="#eab308" zPosition="1" />
+    <widget name="key_yellow" position="1030,1000" size="360,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+
+    <eLabel position="1450,1004" size="26,38" backgroundColor="#3b82f6" zPosition="1" />
+    <widget name="key_blue" position="1490,1000" size="370,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+  </screen>"""
+
     def __init__(self, session):
         Screen.__init__(self, session)
         self.cfg = load_config()
@@ -552,12 +637,14 @@ def Plugins(**kwargs):
             name=PLUGIN_NAME,
             description="Full HD Auto & AI EPG Translator (Gemini, Groq, OpenAI, Free Mode)",
             where=[PluginDescriptor.WHERE_PLUGINMENU, PluginDescriptor.WHERE_EXTENSIONSMENU],
+            icon="plugin.png",
             fnc=main
         ),
         PluginDescriptor(
             name=PLUGIN_NAME,
             description="Translate current Event EPG using AI",
             where=PluginDescriptor.WHERE_EVENTINFO,
+            icon="plugin.png",
             fnc=main
         ),
     ]

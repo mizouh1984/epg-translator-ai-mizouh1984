@@ -43,5 +43,5 @@ openrouter=
 custom=
 EOF
 fi
-echo "Epg translator ai mizouh1984 v1.0.2 installed successfully!"
+echo "Epg translator ai mizouh1984 v1.0.3 installed successfully!"
 exit 0

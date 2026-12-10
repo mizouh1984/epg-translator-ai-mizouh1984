@@ -35,7 +35,7 @@ DEFAULT_CONFIG = {
     "github_owner": "mizouh1984",
     "github_repo": "epg-translator-ai-mizouh1984",
     "github_branch": "main",
-    "installed_version": "1.0.2"
+    "installed_version": "1.0.3"
 }
 
 def _load_keys_txt(cfg):

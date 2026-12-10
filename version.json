@@ -1,8 +1,8 @@
 {
   "plugin": "Epg translator ai mizouh1984",
   "package": "enigma2-plugin-extensions-epgtranslator-ai-mizouh1984",
-  "version": "1.0.2",
-  "changelog": "تحديث 1.0.2: إصلاح عرض اللغة العربية الأصلي في Enigma2، الترجمة التلقائية الفورية عند الوقوف على القناة عبر شريط OSD تلقائي، العمل بدون مفتاح أو مع مفاتيح AI، وإضافة مسار /etc/enigma2/epgtranslator_keys.txt.",
-  "ipk_url": "https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest/download/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.2_all.ipk",
+  "version": "1.0.3",
+  "changelog": "تحديث 1.0.3: إصلاح خطأ cannot import name loadSkin from enigma على جميع صور الإنيجما 2 (OpenPLi/OpenATV/OpenBH/DreamOS)، تضمين السكين الاحتياطي داخل الكود، وإضافة أيقونة البلوجن الاحترافية plugin.png بشعار mizou1984.",
+  "ipk_url": "https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest/download/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.3_all.ipk",
   "min_enigma2_python": "2.7 / 3.9+"
 }

@@ -27,7 +27,7 @@ wget -qO- https://raw.githubusercontent.com/mizouh1984/epg-translator-ai-mizouh1
 أو عبر تحميل ملف `.ipk` ورفعه إلى مجلد `/tmp` ثم تنفيذ:
 
 ```sh
-opkg install --force-overwrite /tmp/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.2_all.ipk
+opkg install --force-overwrite /tmp/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.3_all.ipk
 ```
 
 ---
