@@ -332,7 +332,6 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         self.cfg_arabic = ConfigYesNo(default=bool(self.cfg.get("arabic_reshaping", False)))
         self.cfg_autoupdate = ConfigYesNo(default=bool(self.cfg.get("auto_update_check", True)))
         self.cfg_cache = ConfigYesNo(default=bool(self.cfg.get("cache_enabled", True)))
-        self.cfg_ota_url = ConfigText(default=str(self.cfg.get("ota_version_url", "")), fixed_size=False)
 
         self.list = [
             getConfigListEntry(self._fmt(t(self.ui_lang, "auto_zap")), self.cfg_auto_zap),
@@ -347,7 +346,6 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
             getConfigListEntry(self._fmt(t(self.ui_lang, "arabic_shape")), self.cfg_arabic),
             getConfigListEntry(self._fmt(t(self.ui_lang, "auto_update")), self.cfg_autoupdate),
             getConfigListEntry(self._fmt(t(self.ui_lang, "cache_enabled")), self.cfg_cache),
-            getConfigListEntry(self._fmt(t(self.ui_lang, "ota_url")), self.cfg_ota_url),
         ]
         self["config"].list = self.list
         self["config"].l.setList(self.list)
@@ -378,7 +376,6 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         self.cfg["arabic_reshaping"] = bool(self.cfg_arabic.value)
         self.cfg["auto_update_check"] = bool(self.cfg_autoupdate.value)
         self.cfg["cache_enabled"] = bool(self.cfg_cache.value)
-        self.cfg["ota_version_url"] = self.cfg_ota_url.value.strip()
         save_config(self.cfg)
         self.close(True)
 
@@ -441,6 +438,7 @@ class EpgTranslatorMain(Screen):
         self.ui_lang = self.cfg.get("ui_lang", "ar")
         self.current_event = {"channel": "", "time": "", "title": "", "short": "", "ext": ""}
         self.pending_ipk_url = ""
+        self._auto_update_checked = False
 
         self["header_title"] = Label("")
         self["version_label"] = Label("v%s | Full HD 1920x1080" % PLUGIN_VERSION)
@@ -466,7 +464,7 @@ class EpgTranslatorMain(Screen):
             self.ui_timer_conn = self.ui_timer.timeout.connect(self._apply_pending_ui)
         except Exception:
             self.ui_timer.callback.append(self._apply_pending_ui)
-        self._pending_ui_fn = None
+        self._ui_queue = []
 
         self["actions"] = ActionMap(["OkCancelActions", "ColorActions", "NumberActions", "EPGSelectActions"], {
             "cancel": self.close,
@@ -517,6 +515,10 @@ class EpgTranslatorMain(Screen):
         else:
             self.startTranslation()
 
+        if bool(self.cfg.get("auto_update_check", True)) and not self._auto_update_checked:
+            self._auto_update_checked = True
+            self._checkUpdateSilentlyOnOpen()
+
     def _loadCurrentChannelEpg(self):
         ev = _read_current_epg(self.session)
         self.current_event = ev
@@ -532,14 +534,16 @@ class EpgTranslatorMain(Screen):
             self["orig_ext"].setText(ev["ext"])
 
     def _schedule_ui(self, fn):
-        self._pending_ui_fn = fn
-        self.ui_timer.start(50, True)
+        self._ui_queue.append(fn)
+        self.ui_timer.start(40, True)
 
     def _apply_pending_ui(self):
-        if self._pending_ui_fn:
-            fn = self._pending_ui_fn
-            self._pending_ui_fn = None
-            fn()
+        while self._ui_queue:
+            fn = self._ui_queue.pop(0)
+            try:
+                fn()
+            except Exception:
+                pass
 
     def startTranslation(self):
         if not self.current_event.get("title") and not self.current_event.get("ext"):
@@ -579,6 +583,34 @@ class EpgTranslatorMain(Screen):
         if saved:
             self.startTranslation()
 
+    def _checkUpdateSilentlyOnOpen(self):
+        def worker():
+            try:
+                info = check_remote_version(self.cfg)
+                if not info.get("has_update"):
+                    return
+                def prompt_update():
+                    self.pending_ipk_url = info["ipk_url"]
+                    prompt = "%s (v%s -> v%s)\n%s" % (
+                        t(self.ui_lang, "update_available"),
+                        info["current_version"],
+                        info["remote_version"],
+                        info.get("changelog", "")
+                    )
+                    self.session.openWithCallback(
+                        self._confirmInstallUpdate,
+                        MessageBox,
+                        self._fmt(prompt),
+                        MessageBox.TYPE_YESNO
+                    )
+                self._schedule_ui(prompt_update)
+            except Exception:
+                pass
+
+        th = threading.Thread(target=worker)
+        th.daemon = True
+        th.start()
+
     def checkOnlineUpdate(self):
         prev_title = self["trans_title"].getText() if hasattr(self["trans_title"], "getText") else ""
         self["trans_title"].setText(self._fmt(t(self.ui_lang, "checking_update")))
@@ -611,19 +643,10 @@ class EpgTranslatorMain(Screen):
                         )
                 self._schedule_ui(show_res)
             except Exception as exc:
-                err_raw = str(exc)
-                if "NO_OTA_URL" in err_raw:
-                    err_txt = self._fmt(t(self.ui_lang, "no_ota_url"))
-                else:
-                    err_txt = "Update check failed: %s" % err_raw
+                err_txt = "Update check failed: %s" % str(exc)
                 def show_err():
                     self["trans_title"].setText(prev_title)
-                    self.session.open(
-                        MessageBox,
-                        err_txt,
-                        MessageBox.TYPE_INFO if "NO_OTA_URL" in err_raw else MessageBox.TYPE_ERROR,
-                        timeout=6
-                    )
+                    self.session.open(MessageBox, err_txt, MessageBox.TYPE_ERROR, timeout=6)
                 self._schedule_ui(show_err)
 
         th = threading.Thread(target=worker)

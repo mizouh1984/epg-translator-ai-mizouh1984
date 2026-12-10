@@ -33,7 +33,7 @@ DEFAULT_CONFIG = {
     "auto_banner_seconds": 8,
     "fallback_free_no_key": True,
     "ota_version_url": "",
-    "installed_version": "1.0.5"
+    "installed_version": "1.0.6"
 }
 
 def _load_keys_txt(cfg):

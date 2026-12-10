@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuild enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.5_all.ipk locally on Linux / macOS / WSL
+# Rebuild enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.6_all.ipk locally on Linux / macOS / WSL
 set -e
 PKG="$(grep '^Package:' CONTROL/control | head -1 | awk '{print $2}')"
 VER="$(grep '"version"' version.json | head -1 | sed -E 's/.*"version": *"([^"]+)".*/\1/')"
