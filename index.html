@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>epg-translator-ai-mizouh1984 | بلوجن ترجمة دليل البرامج بالذكاء الاصطناعي لـ Enigma2</title>
+    <meta name="description" content="بلوجن epg-translator-ai-mizouh1984 لأجهزة Enigma2 - ترجمة فورية لدليل البرامج الإلكتروني EPG بالذكاء الاصطناعي (Gemini / OpenAI) إلى العربية مباشرة على شاشة الرسيفر.">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Cairo & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#060913',
+                            900: '#0b1120',
+                            850: '#0f172a',
+                            800: '#162033',
+                            700: '#1e293b'
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-8px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-navy-950 text-slate-200 font-sans antialiased selection:bg-cyan-500 selection:text-navy-950 overflow-x-hidden">
+
+    <!-- Toast Notification (Replaces alert) -->
+    <div id="toast" class="fixed bottom-6 left-6 z-50 transform translate-y-24 opacity-0 transition-all duration-300 flex items-center gap-3 bg-slate-900/95 backdrop-blur-md text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-cyan-500/40">
+        <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-check"></i>
+        </div>
+        <span id="toast-msg" class="font-semibold text-sm">تم النسخ إلى الحافظة بنجاح!</span>
+    </div>
+
+    <!-- Export Modal (Excluded when exporting clean HTML) -->
+    <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="bg-navy-900 border border-slate-700/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+            <button onclick="closeExportModal()" class="absolute top-4 left-4 w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center text-white text-xl shadow-lg">
+                    <i class="fa-brands fa-github"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-lg text-white">تصدير ملف index.html لـ GitHub Pages</h3>
+                    <p class="text-xs text-slate-400 font-mono" dir="ltr">mizouh1984/epg-translator-ai-mizouh1984</p>
+                </div>
+            </div>
+            <p class="text-sm text-slate-300 leading-relaxed mb-5">
+                احصل على النسخة النظيفة والنهائية من ملف <code class="text-cyan-400 font-mono">index.html</code> (بدون أزرار التصدير العائمة) لرفعها مباشرة إلى مستودعك وتفعيل GitHub Pages.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                <button onclick="downloadCleanHTML()" class="py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-navy-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 transition cursor-pointer">
+                    <i class="fa-solid fa-file-arrow-down text-base"></i>
+                    <span>تحميل ملف index.html</span>
+                </button>
+                <button onclick="copyCleanHTML()" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                    <i class="fa-regular fa-copy text-base"></i>
+                    <span>نسخ الكود بالكامل</span>
+                </button>
+            </div>
+            <div class="p-3.5 rounded-xl bg-navy-950 border border-slate-800 text-xs text-slate-400 space-y-1">
+                <div class="font-bold text-slate-300 mb-1"><i class="fa-solid fa-circle-info text-cyan-400 ml-1"></i> خطوات النشر السريعة:</div>
+                <p>1. ارفع ملف <span class="font-mono text-slate-200">index.html</span> إلى الفرع الرئيسي <span class="font-mono text-emerald-400">main</span> في مستودعك.</p>
+                <p>2. اذهب إلى <span class="font-mono text-slate-200">Settings &rarr; Pages</span> واختر <span class="font-mono text-cyan-400">Deploy from a branch (main)</span>.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Export Trigger Button -->
+    <div id="floating-export-wrapper" class="fixed bottom-6 right-6 z-40">
+        <button onclick="openExportModal()" class="group flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white font-bold text-xs sm:text-sm shadow-2xl shadow-purple-600/30 border border-white/15 transition transform hover:scale-105 cursor-pointer">
+            <i class="fa-solid fa-rocket text-base group-hover:animate-bounce"></i>
+            <span>تصدير الموقع لـ GitHub</span>
+        </button>
+    </div>
+
+    <!-- Navbar -->
+    <header class="sticky top-0 z-30 backdrop-blur-xl bg-navy-950/80 border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
+            <!-- Brand Logo & Name -->
+            <a href="#" class="flex items-center gap-3 group min-w-0">
+                <div class="relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-cyan-500 via-blue-600 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/20 shrink-0">
+                    <i class="fa-solid fa-satellite-dish text-lg"></i>
+                    <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-navy-950 flex items-center justify-center">
+                        <i class="fa-solid fa-sparkles text-[10px] text-cyan-400"></i>
+                    </span>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono font-bold text-sm sm:text-base md:text-lg text-white truncate tracking-tight" dir="ltr">epg-translator-ai-mizouh1984</span>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">v1.0.0</span>
+                    </div>
+                    <p class="text-xs text-slate-400 hidden md:block">Enigma2 AI EPG Real-Time Translator • By <span class="text-cyan-400 font-mono">mizouh1984</span></p>
+                </div>
+            </a>
+
+            <!-- Desktop Navigation -->
+            <nav class="hidden lg:flex items-center gap-6 text-sm font-semibold text-slate-300">
+                <a href="#features" class="hover:text-cyan-400 transition">المميزات</a>
+                <a href="#install" class="hover:text-cyan-400 transition">التثبيت</a>
+                <a href="#guide" class="hover:text-cyan-400 transition">الإعدادات</a>
+                <a href="#compatibility" class="hover:text-cyan-400 transition">التوافق</a>
+                <a href="#changelog" class="hover:text-cyan-400 transition">التحديثات</a>
+            </nav>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-2.5 shrink-0">
+                <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984" target="_blank" rel="noopener" class="p-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-200 border border-slate-700/80 transition" title="المستودع على GitHub">
+                    <i class="fa-brands fa-github text-lg"></i>
+                </a>
+                <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest" target="_blank" rel="noopener" class="px-3.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-navy-950 font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition">
+                    <i class="fa-solid fa-download"></i>
+                    <span>تحميل IPK</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="relative pt-12 pb-20 lg:pt-20 lg:pb-28 overflow-hidden border-b border-slate-800/80">
+        <!-- Ambient Background Effects -->
+        <div class="absolute inset-0 pointer-events-none">
+            <div class="absolute top-0 right-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl animate-pulse-slow"></div>
+            <div class="absolute bottom-0 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full blur-3xl animate-pulse-slow"></div>
+            <div class="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:24px_24px] opacity-25"></div>
+        </div>
+
+        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                
+                <!-- Hero Text & CTAs -->
+                <div class="lg:col-span-6 text-center lg:text-right">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-navy-800/90 border border-cyan-500/30 text-cyan-400 text-xs font-semibold mb-6 shadow-sm">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>مدعوم بالذكاء الاصطناعي • Gemini & OpenAI</span>
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[11px]">Py2 / Py3</span>
+                    </div>
+
+                    <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black text-white leading-tight mb-5">
+                        ترجمة فورية لدليل البرامج
+                        <span class="block mt-1 text-transparent bg-clip-text bg-gradient-to-l from-cyan-400 via-emerald-400 to-purple-400">
+                            بالذكاء الاصطناعي على Enigma2
+                        </span>
+                    </h1>
+
+                    <p class="text-slate-300 text-base sm:text-lg leading-relaxed mb-8 max-w-2xl mx-auto lg:mx-0">
+                        بلوجن <code class="text-cyan-400 font-mono font-semibold" dir="ltr">epg-translator-ai-mizouh1984</code> يقوم بترجمة عناوين وتفاصيل البرامج والأفلام في دليل البرامج الإلكتروني (<strong class="text-white">EPG</strong>) لحظياً إلى اللغة العربية أو أي لغة تختارها مباشرة على شاشة الرسيفر، بسلاسة تامة ودون أي تجميد للجهاز.
+                    </p>
+
+                    <!-- Primary Action Buttons -->
+                    <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 mb-8">
+                        <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest" target="_blank" rel="noopener" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-navy-950 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-xl shadow-cyan-500/20 transition transform hover:-translate-y-0.5">
+                            <i class="fa-solid fa-box-open text-lg"></i>
+                            <span>تحميل ملف IPK المباشر</span>
+                        </a>
+                        <button onclick="copyQuickInstall()" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white border border-slate-700 hover:border-cyan-500/50 font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition cursor-pointer">
+                            <i class="fa-solid fa-terminal text-cyan-400"></i>
+                            <span>نسخ أمر التثبيت السريع</span>
+                        </button>
+                    </div>
+
+                    <!-- Developer & Repo Meta -->
+                    <div class="flex flex-wrap items-center justify-center lg:justify-start gap-4 text-xs text-slate-400 font-mono" dir="ltr">
+                        <span class="flex items-center gap-1.5 bg-navy-900/90 px-3 py-1.5 rounded-lg border border-slate-800">
+                            <i class="fa-solid fa-user-astronaut text-purple-400"></i>
+                            Author: <strong class="text-slate-200">mizouh1984</strong>
+                        </span>
+                        <span class="flex items-center gap-1.5 bg-navy-900/90 px-3 py-1.5 rounded-lg border border-slate-800">
+                            <i class="fa-solid fa-code-branch text-emerald-400"></i>
+                            Release: <strong class="text-emerald-400">v1.0.0</strong>
+                        </span>
+                        <span class="flex items-center gap-1.5 bg-navy-900/90 px-3 py-1.5 rounded-lg border border-slate-800">
+                            <i class="fa-solid fa-scale-balanced text-cyan-400"></i>
+                            GPL-3.0
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Realistic Enigma2 TV OSD / Infobar Preview Mockup -->
+                <div class="lg:col-span-6">
+                    <div class="relative mx-auto max-w-xl animate-float">
+                        <!-- Glow behind TV Frame -->
+                        <div class="absolute -inset-2 bg-gradient-to-r from-cyan-500/30 via-purple-500/20 to-emerald-500/30 rounded-3xl blur-xl opacity-75"></div>
+                        
+                        <!-- TV Screen Frame -->
+                        <div class="relative rounded-2xl bg-navy-900 border-2 border-slate-700/90 shadow-2xl overflow-hidden">
+                            <!-- TV Top Status Bar -->
+                            <div class="flex items-center justify-between px-4 py-2.5 bg-black/60 border-b border-slate-800 text-xs font-mono" dir="ltr">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                    <span class="text-slate-300 font-semibold">1080p50 • DVB-S2 • 19.2°E</span>
+                                </div>
+                                <div class="flex items-center gap-2 text-cyan-400">
+                                    <i class="fa-solid fa-robot"></i>
+                                    <span>AI EPG ACTIVE</span>
+                                </div>
+                            </div>
+
+                            <!-- Simulated Broadcast Scene + OSD Infobar -->
+                            <div class="p-4 sm:p-6 bg-gradient-to-b from-slate-900 via-navy-900 to-navy-950 space-y-4">
+                                
+                                <!-- Channel Header -->
+                                <div class="flex items-center justify-between bg-navy-800/80 border border-slate-700/70 rounded-xl p-3">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-11 h-11 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-mono font-black text-white text-sm shadow">
+                                            4K HD
+                                        </div>
+                                        <div>
+                                            <div class="flex items-center gap-2">
+                                                <span class="font-mono text-xs px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">104</span>
+                                                <h3 class="font-bold text-white text-sm sm:text-base" dir="ltr">National Geographic Wild HD</h3>
+                                            </div>
+                                            <p class="text-xs text-slate-400 font-mono mt-0.5" dir="ltr">21:00 - 22:30 • SNR: 94% • AGC: 88%</p>
+                                        </div>
+                                    </div>
+                                    <span class="hidden sm:inline-flex items-center gap-1 text-xs font-mono px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                                        <i class="fa-solid fa-bolt"></i> Cached
+                                    </span>
+                                </div>
+
+                                <!-- Original EPG Box (English) -->
+                                <div class="rounded-xl bg-navy-950/90 border border-slate-800 p-3.5 text-left" dir="ltr">
+                                    <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1.5">
+                                        <span class="uppercase tracking-wider flex items-center gap-1.5">
+                                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                            Original EPG (English)
+                                        </span>
+                                        <span>21:00 - 22:30</span>
+                                    </div>
+                                    <div class="font-bold text-slate-200 text-sm mb-1">Secrets of the Deep Ocean: Predators of the Abyss</div>
+                                    <p class="text-xs text-slate-400 leading-relaxed">
+                                        Marine biologists dive 3,000 meters below the Pacific Ocean to uncover rare bioluminescent creatures surviving in extreme darkness.
+                                    </p>
+                                </div>
+
+                                <!-- AI Translation Divider -->
+                                <div class="flex items-center justify-center gap-2 text-xs font-semibold text-cyan-400">
+                                    <span class="h-px flex-1 bg-gradient-to-r from-transparent to-cyan-500/40"></span>
+                                    <span class="px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-sparkles"></i>
+                                        <span>ترجمة فورية بواسطة epg-translator-ai</span>
+                                    </span>
+                                    <span class="h-px flex-1 bg-gradient-to-l from-transparent to-cyan-500/40"></span>
+                                </div>
+
+                                <!-- Translated EPG Box (Arabic) -->
+                                <div class="rounded-xl bg-gradient-to-br from-cyan-950/50 via-navy-800/90 to-purple-950/40 border border-cyan-500/40 p-4 shadow-inner">
+                                    <div class="flex items-center justify-between text-xs text-cyan-300 mb-1.5">
+                                        <span class="font-bold flex items-center gap-1.5">
+                                            <i class="fa-solid fa-language text-emerald-400"></i>
+                                            الترجمة العربية (Gemini AI)
+                                        </span>
+                                        <span class="font-mono text-[11px] text-emerald-400">0.4s • 100%</span>
+                                    </div>
+                                    <div class="font-extrabold text-white text-sm sm:text-base mb-1.5">
+                                        أسرار أعماق المحيط: مفترسات الهاوية
+                                    </div>
+                                    <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                                        يغوص علماء الأحياء البحرية على عمق 3,000 متر تحت المحيط الهادئ لاكتشاف كائنات نادرة ذات إضاءة حيوية تعيش في الظلام الدامس.
+                                    </p>
+                                </div>
+
+                                <!-- Enigma2 Remote Control Color Keys Bar -->
+                                <div class="grid grid-cols-4 gap-2 pt-1 text-[11px] font-bold text-center">
+                                    <div class="flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-navy-800/90 border border-slate-700/60">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                        <span class="text-slate-300">إغلاق</span>
+                                    </div>
+                                    <div class="flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-navy-800/90 border border-slate-700/60">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                        <span class="text-slate-300">ترجمة الآن</span>
+                                    </div>
+                                    <div class="flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-navy-800/90 border border-slate-700/60">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                                        <span class="text-slate-300">تبديل اللغة</span>
+                                    </div>
+                                    <div class="flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-navy-800/90 border border-slate-700/60">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                                        <span class="text-slate-300">الإعدادات</span>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-24">
+
+        <!-- Section 1: Key Features Grid (6 Cards) -->
+        <section id="features" class="scroll-mt-24">
+            <div class="text-center max-w-3xl mx-auto mb-14">
+                <span class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-xs font-bold mb-3">
+                    مميزات استثنائية
+                </span>
+                <h2 class="text-2xl sm:text-4xl font-black text-white mb-4">
+                    لماذا تختار <span class="font-mono text-cyan-400">epg-translator-ai</span>؟
+                </h2>
+                <p class="text-slate-400 text-sm sm:text-base">
+                    تم تطوير البلوجن بعناية ليجمع بين قوة نماذج الذكاء الاصطناعي الحديثة واستقرار نظام Enigma2 على مختلف أجهزة الاستقبال.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Feature 1 -->
+                <div class="group bg-navy-900/90 hover:bg-navy-800/90 border border-slate-800 hover:border-cyan-500/50 rounded-2xl p-6 transition-all duration-300 shadow-lg">
+                    <div class="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center text-xl mb-5 group-hover:scale-110 transition">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2.5">ترجمة فورية بالذكاء الاصطناعي</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">
+                        ترجمة دقيقة وطبيعية لعناوين البرامج وملخصات الأفلام والمسلسلات في EPG مع فهم السياق الدرامي والرياضي والوثائقي بدلاً من الترجمة الحرفية الجامدة.
+                    </p>
+                </div>
+
+                <!-- Feature 2 -->
+                <div class="group bg-navy-900/90 hover:bg-navy-800/90 border border-slate-800 hover:border-purple-500/50 rounded-2xl p-6 transition-all duration-300 shadow-lg">
+                    <div class="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center text-xl mb-5 group-hover:scale-110 transition">
+                        <i class="fa-solid fa-brain"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2.5">دعم متعدد لمزودي الذكاء الاصطناعي</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">
+                        حرية الاختيار بين محركات <strong class="text-slate-200">Google Gemini</strong>، و <strong class="text-slate-200">OpenAI (GPT)</strong>، بالإضافة إلى محركات الترجمة المجانية المدمجة التي تعمل مباشرة بدون الحاجة لمفتاح API.
+                    </p>
+                </div>
+
+                <!-- Feature 3 -->
+                <div class="group bg-navy-900/90 hover:bg-navy-800/90 border border-slate-800 hover:border-emerald-500/50 rounded-2xl p-6 transition-all duration-300 shadow-lg">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl mb-5 group-hover:scale-110 transition">
+                        <i class="fa-solid fa-database"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2.5">تخزين مؤقت ذكي (Smart Caching)</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">
+                        حفظ البرامج المترجمة محلياً في قاعدة بيانات سريعة لتجنب إعادة ترجمة نفس الحدث مرتين، مما يوفر رصيد الـ API ويعرض الترجمة في جزء من الثانية.
+                    </p>
+                </div>
+
+                <!-- Feature 4 -->
+                <div class="group bg-navy-900/90 hover:bg-navy-800/90 border border-slate-800 hover:border-sky-500/50 rounded-2xl p-6 transition-all duration-300 shadow-lg">
+                    <div class="w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center text-xl mb-5 group-hover:scale-110 transition">
+                        <i class="fa-solid fa-layer-group"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2.5">متوافق مع جميع الصور والواجهات</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">
+                        يعمل بكفاءة تامة على صور <strong class="text-slate-200">OpenATV, OpenPLi, Egami, OpenBH, Pure2, VTi</strong> مع دعم كامل لبيئتي Python 2.7 و Python 3.x وشاشات FHD / 4K.
+                    </p>
+                </div>
+
+                <!-- Feature 5 -->
+                <div class="group bg-navy-900/90 hover:bg-navy-800/90 border border-slate-800 hover:border-amber-500/50 rounded-2xl p-6 transition-all duration-300 shadow-lg">
+                    <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-xl mb-5 group-hover:scale-110 transition">
+                        <i class="fa-solid fa-sliders"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2.5">واجهة إعدادات سهلة داخل البلوجن</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">
+                        لوحة تحكم عربية واضحة تتيح لك إدخال مفتاح API، اختيار اللغة المستهدفة، تفعيل الترجمة التلقائية عند التنقل بين القنوات، وإدارة حجم الكاش بسهولة.
+                    </p>
+                </div>
+
+                <!-- Feature 6 -->
+                <div class="group bg-navy-900/90 hover:bg-navy-800/90 border border-slate-800 hover:border-rose-500/50 rounded-2xl p-6 transition-all duration-300 shadow-lg">
+                    <div class="w-12 h-12 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center text-xl mb-5 group-hover:scale-110 transition">
+                        <i class="fa-solid fa-gauge-high"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-2.5">خفيف وسريع بدون تجميد الجهاز</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">
+                        يعتمد على المعالجة غير المتزامنة (<span class="font-mono text-slate-300">Async / Threading</span>) في الخلفية بحيث لا يتسبب أبداً في ظهور علامة الدوران (Spinner) أو بطء استجابة الريموت.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: One-Line Telnet / SSH Installation -->
+        <section id="install" class="scroll-mt-24">
+            <div class="text-center max-w-3xl mx-auto mb-10">
+                <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold mb-3">
+                    التثبيت السريع
+                </span>
+                <h2 class="text-2xl sm:text-4xl font-black text-white mb-3">
+                    التثبيت عبر التيرمينال (Telnet / SSH)
+                </h2>
+                <p class="text-slate-400 text-sm sm:text-base">
+                    افتح برنامج <span class="text-slate-200 font-semibold">PuTTY</span> أو <span class="text-slate-200 font-semibold">DCC</span> أو تيرمينال الويب في OpenWebif، والصق الأمر التالي ليتم التثبيت تلقائياً:
+                </p>
+            </div>
+
+            <div class="max-w-4xl mx-auto space-y-6">
+                <!-- Automatic Script Terminal Card -->
+                <div class="rounded-2xl bg-navy-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-navy-800 border-b border-slate-700/80">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                            <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                            <span class="text-xs font-mono text-slate-400 mr-2" dir="ltr">root@enigma2:~# Auto Installer</span>
+                        </div>
+                        <!-- Switcher wget / curl -->
+                        <div class="flex items-center gap-1 bg-navy-950 p-1 rounded-lg border border-slate-800 text-xs font-mono">
+                            <button id="tab-wget" onclick="switchInstallCmd('wget')" class="px-3 py-1 rounded-md bg-cyan-500 text-navy-950 font-bold transition cursor-pointer">wget</button>
+                            <button id="tab-curl" onclick="switchInstallCmd('curl')" class="px-3 py-1 rounded-md text-slate-400 hover:text-white transition cursor-pointer">curl</button>
+                        </div>
+                    </div>
+
+                    <div class="p-5 sm:p-6 bg-navy-950 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4" dir="ltr">
+                        <code id="install-cmd-text" class="font-mono text-xs sm:text-sm md:text-base text-emerald-400 break-all leading-relaxed select-all">wget -q "--no-check-certificate" https://raw.githubusercontent.com/mizouh1984/epg-translator-ai-mizouh1984/main/installer.sh -O - | /bin/sh</code>
+                        <button onclick="copyInstallCmd()" class="shrink-0 px-5 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-navy-950 font-sans font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 transition cursor-pointer">
+                            <i class="fa-regular fa-copy text-base"></i>
+                            <span>نسخ الأمر</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Manual IPK Installation Card -->
+                <div class="rounded-2xl bg-navy-900/80 border border-slate-800 p-5 sm:p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                        <h3 class="font-bold text-white text-base flex items-center gap-2">
+                            <i class="fa-solid fa-box text-purple-400"></i>
+                            <span>التثبيت اليدوي عبر حزمة IPK</span>
+                        </h3>
+                        <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/latest" target="_blank" rel="noopener" class="text-xs font-semibold text-cyan-400 hover:text-cyan-300 flex items-center gap-1.5">
+                            <span>تحميل أحدث حزمة من Releases</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        </a>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-400 mb-4 leading-relaxed">
+                        انقل ملف الحزمة <code class="text-amber-300 font-mono" dir="ltr">enigma2-plugin-extensions-epg-translator-ai-mizouh1984_1.0.0_all.ipk</code> إلى مجلد <code class="text-cyan-400 font-mono" dir="ltr">/tmp</code> في جهازك عبر FTP، ثم نفذ الأمر التالي:
+                    </p>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-navy-950 border border-slate-800" dir="ltr">
+                        <code id="manual-ipk-cmd" class="font-mono text-xs sm:text-sm text-slate-200 break-all">opkg install --force-overwrite /tmp/enigma2-plugin-extensions-epg-translator-ai-mizouh1984_1.0.0_all.ipk</code>
+                        <button onclick="copyManualCmd()" class="shrink-0 px-3.5 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 text-slate-200 border border-slate-700 font-sans font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
+                            <i class="fa-regular fa-copy"></i>
+                            <span>نسخ</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Configuration & Usage Guide -->
+        <section id="guide" class="scroll-mt-24">
+            <div class="text-center max-w-3xl mx-auto mb-14">
+                <span class="inline-block px-3 py-1 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 text-xs font-bold mb-3">
+                    دليل الاستخدام
+                </span>
+                <h2 class="text-2xl sm:text-4xl font-black text-white mb-3">
+                    خطوات الإعداد والتشغيل في 3 دقائق
+                </h2>
+                <p class="text-slate-400 text-sm sm:text-base">
+                    بعد تثبيت البلوجن وإعادة تشغيل واجهة Enigma2، اتبع الخطوات البسيطة التالية للبدء:
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Step 1 -->
+                <div class="relative bg-navy-900 border border-slate-800 rounded-2xl p-6 pt-8">
+                    <span class="absolute -top-4 right-6 w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white font-mono font-black text-base flex items-center justify-center shadow-lg">
+                        1
+                    </span>
+                    <h3 class="text-lg font-bold text-white mb-3">إضافة مفتاح API (اختياري)</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                        افتح البلوجن من قائمة الإضافات (<strong class="text-slate-200">Plugins</strong>)، واختر مزود الذكاء الاصطناعي المفضل لديك (<span class="text-cyan-400">Gemini AI</span> أو <span class="text-purple-400">OpenAI</span>) وأدخل مفتاح الـ API الخاص بك، أو استخدم الوضع المجاني المباشر.
+                    </p>
+                    <div class="p-3 rounded-xl bg-navy-950 border border-slate-800 font-mono text-xs text-slate-300" dir="ltr">
+                        /etc/enigma2/epg_translator_ai.conf
+                    </div>
+                </div>
+
+                <!-- Step 2 -->
+                <div class="relative bg-navy-900 border border-slate-800 rounded-2xl p-6 pt-8">
+                    <span class="absolute -top-4 right-6 w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-mono font-black text-base flex items-center justify-center shadow-lg">
+                        2
+                    </span>
+                    <h3 class="text-lg font-bold text-white mb-3">تحديد اللغة المستهدفة</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                        من شاشة إعدادات البلوجن، حدد لغة الترجمة المطلوبة (<strong class="text-emerald-400">العربية</strong>، الفرنسية، الإنجليزية، التركية، الإسبانية...)، مع إمكانية تفعيل الترجمة التلقائية عند فتح معلومات البرنامج.
+                    </p>
+                    <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
+                        <span class="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">العربية (AR)</span>
+                        <span class="px-2.5 py-1 rounded-md bg-slate-800 text-slate-300">Français (FR)</span>
+                        <span class="px-2.5 py-1 rounded-md bg-slate-800 text-slate-300">English (EN)</span>
+                    </div>
+                </div>
+
+                <!-- Step 3 -->
+                <div class="relative bg-navy-900 border border-slate-800 rounded-2xl p-6 pt-8">
+                    <span class="absolute -top-4 right-6 w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-pink-600 text-white font-mono font-black text-base flex items-center justify-center shadow-lg">
+                        3
+                    </span>
+                    <h3 class="text-lg font-bold text-white mb-3">الترجمة من EPG وقائمة القنوات</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                        أثناء مشاهدة أي قناة، اضغط مطولاً على زر <strong class="text-white">Info / EPG</strong> أو من قائمة <strong class="text-white">Extensions (الزر الأزرق)</strong> واختر <span class="text-cyan-400 font-semibold">AI EPG Translator</span> لعرض الترجمة الفورية.
+                    </p>
+                    <div class="flex items-center gap-2 text-xs text-slate-300 bg-navy-950 p-3 rounded-xl border border-slate-800">
+                        <i class="fa-solid fa-keyboard text-cyan-400"></i>
+                        <span>يدعم الاختصار السريع عبر زر Audio / Info</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Supported Images & Architectures -->
+        <section id="compatibility" class="scroll-mt-24">
+            <div class="rounded-3xl bg-gradient-to-br from-navy-900 via-navy-900 to-navy-800 border border-slate-800 p-6 sm:p-10 shadow-xl">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+                    
+                    <!-- Supported Images -->
+                    <div>
+                        <h3 class="text-xl sm:text-2xl font-extrabold text-white mb-2 flex items-center gap-2.5">
+                            <i class="fa-solid fa-compact-disc text-cyan-400"></i>
+                            <span>الصور المدعومة (Enigma2 Images)</span>
+                        </h3>
+                        <p class="text-sm text-slate-400 mb-6">
+                            متوافق ومختبر للعمل بكفاءة عالية مع أشهر فرق تطوير صور Enigma2:
+                        </p>
+                        <div class="flex flex-wrap gap-2.5 font-mono text-xs sm:text-sm">
+                            <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-cyan-500/30 text-cyan-300 font-bold">OpenATV (6.4 / 7.x)</span>
+                            <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-emerald-500/30 text-emerald-300 font-bold">OpenPLi (8.x / 9.x)</span>
+                            <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-purple-500/30 text-purple-300 font-bold">OpenBH (5.x)</span>
+                            <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-sky-500/30 text-sky-300 font-bold">Egami (10.x)</span>
+                            <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-amber-500/30 text-amber-300 font-bold">SatDreamGr</span>
+                            <span class="px-3.5 py-2 rounded-xl bg-navy-950 border border-slate-700 text-slate-300 font-bold">Pure2 • VTi • OpenViX</span>
+                        </div>
+                    </div>
+
+                    <!-- Architectures & Python -->
+                    <div class="lg:border-r lg:border-slate-800 lg:pr-10">
+                        <h3 class="text-xl sm:text-2xl font-extrabold text-white mb-2 flex items-center gap-2.5">
+                            <i class="fa-solid fa-microchip text-purple-400"></i>
+                            <span>المعماريات والبيئات المدعومة</span>
+                        </h3>
+                        <p class="text-sm text-slate-400 mb-6">
+                            حزمة موحدة (<span class="font-mono text-emerald-400">_all.ipk</span>) تدعم كافة المعالجات وإصدارات بايثون:
+                        </p>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-center text-xs" dir="ltr">
+                            <div class="p-3 rounded-xl bg-navy-950 border border-slate-800">
+                                <div class="font-bold text-white text-sm">armv7ahf</div>
+                                <div class="text-emerald-400 mt-1">4K / ARM</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-navy-950 border border-slate-800">
+                                <div class="font-bold text-white text-sm">mips32el</div>
+                                <div class="text-cyan-400 mt-1">MIPS Boxes</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-navy-950 border border-slate-800">
+                                <div class="font-bold text-white text-sm">aarch64</div>
+                                <div class="text-purple-400 mt-1">64-Bit ARM</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-navy-950 border border-slate-800">
+                                <div class="font-bold text-white text-sm">all</div>
+                                <div class="text-amber-400 mt-1">Py2 & Py3</div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 5: Changelog / Releases Accordion -->
+        <section id="changelog" class="scroll-mt-24 max-w-4xl mx-auto">
+            <div class="text-center mb-10">
+                <span class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-xs font-bold mb-3">
+                    سجل الإصدارات
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-black text-white">
+                    سجل التحديثات (Changelog & Releases)
+                </h2>
+            </div>
+
+            <div class="space-y-4">
+                <!-- Release v1.0.0 Accordion -->
+                <details class="group rounded-2xl bg-navy-900 border border-slate-800 open:border-cyan-500/40 transition shadow-lg" open>
+                    <summary class="flex items-center justify-between p-5 sm:p-6 cursor-pointer list-none">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <span class="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono font-bold text-sm" dir="ltr">
+                                v1.0.0
+                            </span>
+                            <h3 class="font-bold text-white text-base sm:text-lg">الإصدار الأول الرسمي (Initial Release)</h3>
+                            <span class="text-xs px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 font-semibold">Latest</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down text-slate-400 group-open:rotate-180 transition-transform"></i>
+                    </summary>
+                    <div class="px-5 sm:px-6 pb-6 pt-2 border-t border-slate-800/80 text-sm text-slate-300 space-y-3">
+                        <ul class="space-y-2 list-disc list-inside text-slate-300 leading-relaxed">
+                            <li>إطلاق النسخة الأولى من بلوجن <code class="text-cyan-400 font-mono" dir="ltr">epg-translator-ai-mizouh1984</code>.</li>
+                            <li>دعم الترجمة الفورية بالذكاء الاصطناعي عبر <strong class="text-white">Google Gemini API</strong> و <strong class="text-white">OpenAI API</strong> ومحرك الترجمة المجاني.</li>
+                            <li>نظام تخزين مؤقت محلي (<span class="font-mono text-emerald-400">SQLite / JSON Cache</span>) لتسريع عرض الترجمة وتقليل استهلاك الـ API.</li>
+                            <li>معالجة غير متزامنة في الخلفية لمنع تجمد واجهة Enigma2 أثناء جلب الترجمة.</li>
+                            <li>تصميم واجهة <span class="font-mono text-purple-400">Full HD (1920x1080)</span> متوافقة مع الخطوط العربية وتشكيل الحروف بشكل سليم.</li>
+                            <li>توفير سكربت تثبيت تلقائي <code class="font-mono text-amber-300" dir="ltr">installer.sh</code> متوافق مع Python 2 و Python 3.</li>
+                        </ul>
+                        <div class="pt-3 flex flex-wrap items-center gap-3">
+                            <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases/tag/v1.0.0" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-cyan-400 border border-slate-700 text-xs font-bold transition">
+                                <i class="fa-solid fa-tag"></i>
+                                <span>عرض الإصدار على GitHub</span>
+                            </a>
+                        </div>
+                    </div>
+                </details>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/90 bg-navy-900/70 py-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6 text-sm text-slate-400">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center text-white">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                </div>
+                <div>
+                    <div class="font-mono font-bold text-white" dir="ltr">epg-translator-ai-mizouh1984</div>
+                    <div class="text-xs text-slate-400">تطوير وبرمجة: <a href="https://github.com/mizouh1984" target="_blank" rel="noopener" class="text-cyan-400 hover:underline font-mono font-semibold">mizouh1984</a> • مفتوح المصدر لـ Enigma2</div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-5 text-xs sm:text-sm font-semibold">
+                <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984" target="_blank" rel="noopener" class="hover:text-cyan-400 transition flex items-center gap-1.5">
+                    <i class="fa-brands fa-github"></i>
+                    <span>المستودع</span>
+                </a>
+                <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/releases" target="_blank" rel="noopener" class="hover:text-cyan-400 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-download"></i>
+                    <span>الإصدارات</span>
+                </a>
+                <a href="https://github.com/mizouh1984/epg-translator-ai-mizouh1984/issues" target="_blank" rel="noopener" class="hover:text-cyan-400 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-bug"></i>
+                    <span>الإبلاغ عن مشكلة</span>
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Interactive JavaScript -->
+    <script>
+        const WGET_CMD = 'wget -q "--no-check-certificate" https://raw.githubusercontent.com/mizouh1984/epg-translator-ai-mizouh1984/main/installer.sh -O - | /bin/sh';
+        const CURL_CMD = 'curl -kLs https://raw.githubusercontent.com/mizouh1984/epg-translator-ai-mizouh1984/main/installer.sh | /bin/sh';
+        const MANUAL_CMD = 'opkg install --force-overwrite /tmp/enigma2-plugin-extensions-epg-translator-ai-mizouh1984_1.0.0_all.ipk';
+        let currentCmd = WGET_CMD;
+
+        // Show Toast Notification
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-msg');
+            msgEl.textContent = message;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3000);
+        }
+
+        // Clipboard Copy Utility (Works inside iFrames)
+        function copyToClipboard(text, successMsg) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg);
+            } catch (e) {
+                showToast('تعذر النسخ التلقائي، يرجى النسخ يدوياً.');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Switch wget / curl
+        function switchInstallCmd(type) {
+            const tabWget = document.getElementById('tab-wget');
+            const tabCurl = document.getElementById('tab-curl');
+            const cmdEl = document.getElementById('install-cmd-text');
+
+            if (type === 'wget') {
+                currentCmd = WGET_CMD;
+                tabWget.className = 'px-3 py-1 rounded-md bg-cyan-500 text-navy-950 font-bold transition cursor-pointer';
+                tabCurl.className = 'px-3 py-1 rounded-md text-slate-400 hover:text-white transition cursor-pointer';
+            } else {
+                currentCmd = CURL_CMD;
+                tabCurl.className = 'px-3 py-1 rounded-md bg-cyan-500 text-navy-950 font-bold transition cursor-pointer';
+                tabWget.className = 'px-3 py-1 rounded-md text-slate-400 hover:text-white transition cursor-pointer';
+            }
+            cmdEl.textContent = currentCmd;
+        }
+
+        function copyQuickInstall() {
+            copyToClipboard(WGET_CMD, 'تم نسخ أمر التثبيت السريع (wget)!');
+        }
+
+        function copyInstallCmd() {
+            copyToClipboard(currentCmd, 'تم نسخ أمر التثبيت إلى الحافظة!');
+        }
+
+        function copyManualCmd() {
+            copyToClipboard(MANUAL_CMD, 'تم نسخ أمر تثبيت حزمة IPK!');
+        }
+
+        // Export Modal Controls
+        function openExportModal() {
+            const modal = document.getElementById('export-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeExportModal() {
+            const modal = document.getElementById('export-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Generate Clean Standalone index.html without Export UI
+        function getStandaloneHTML() {
+            const clone = document.documentElement.cloneNode(true);
+            const exportModal = clone.querySelector('#export-modal');
+            const floatingBtn = clone.querySelector('#floating-export-wrapper');
+            const toastEl = clone.querySelector('#toast');
+            if (exportModal) exportModal.remove();
+            if (floatingBtn) floatingBtn.remove();
+            if (toastEl) {
+                toastEl.classList.add('translate-y-24', 'opacity-0');
+            }
+            return '<!DOCTYPE html>\n' + clone.outerHTML;
+        }
+
+        function downloadCleanHTML() {
+            const htmlContent = getStandaloneHTML();
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('بدأ تحميل ملف index.html الجاهز للرفع على GitHub!');
+        }
+
+        function copyCleanHTML() {
+            const htmlContent = getStandaloneHTML();
+            copyToClipboard(htmlContent, 'تم نسخ كود index.html بالكامل!');
+        }
+    </script>
+</body>
+</html>
