@@ -118,7 +118,7 @@ jobs:
             - تم بناء الحزم تلقائياً بصيغ `.ipk` و `.deb` و `.tar.gz`.
             - للتثبيت أو التحديث المباشر عبر Telnet/SSH:
             ```bash
-            wget -qO- [https://raw.githubusercontent.com/mizouh1984/epg-translator-ai-mizouh1984/main/installer.sh](https://raw.githubusercontent.com/mizouh1984/epg-translator-ai-mizouh1984/main/installer.sh) | sh
+            wget -qO- [https://raw.githubusercontent.com/mizouh1984/epg-translator-ai-mizouh1984/main/installer.sh
             ```
           files: dist/*
           draft: false
