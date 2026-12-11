@@ -3,6 +3,6 @@
 # Copyright (c) 2026 mizou1984 - MIT License
 
 PLUGIN_NAME = "Epg translator ai mizouh1984"
-PLUGIN_VERSION = "1.0.6"
+PLUGIN_VERSION = "1.0.8"
 PACKAGE_NAME = "enigma2-plugin-extensions-epgtranslator-ai-mizouh1984"
 OTA_VERSION_URL = ""

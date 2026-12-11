@@ -25,6 +25,9 @@ cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
   "cache_enabled": true,
   "auto_translate_on_zap": true,
   "auto_banner_seconds": 8,
+  "zap_delay_seconds": 2,
+  "batch_size": 8,
+  "skip_same_lang": true,
   "fallback_free_no_key": true,
   "ota_version_url": ""
 }
@@ -55,5 +58,5 @@ openrouter=
 custom=
 EOF
 fi
-echo "Epg translator ai mizouh1984 v1.0.6 installed successfully!"
+echo "Epg translator ai mizouh1984 v1.0.8 installed successfully!"
 exit 0

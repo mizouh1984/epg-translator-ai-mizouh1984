@@ -8,7 +8,8 @@ from . import PLUGIN_VERSION, OTA_VERSION_URL
 CONFIG_FILE = "/etc/enigma2/epgtranslator_ai.json"
 KEYS_TXT_FILE = "/etc/enigma2/epgtranslator_keys.txt"
 KEYS_ALT_FILE = "/etc/enigma2/epgtranslator/keys.txt"
-CACHE_FILE = "/etc/enigma2/epgtranslator_cache.json"
+CACHE_DB_FILE = "/etc/enigma2/epg_cache.db"
+CACHE_FILE = CACHE_DB_FILE
 
 DEFAULT_CONFIG = {
     "provider": "gemini",
@@ -31,9 +32,12 @@ DEFAULT_CONFIG = {
     "cache_enabled": True,
     "auto_translate_on_zap": True,
     "auto_banner_seconds": 8,
+    "zap_delay_seconds": 2,
+    "batch_size": 8,
+    "skip_same_lang": True,
     "fallback_free_no_key": True,
     "ota_version_url": "",
-    "installed_version": "1.0.6"
+    "installed_version": "1.0.8"
 }
 
 def _load_keys_txt(cfg):

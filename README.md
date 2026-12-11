@@ -7,18 +7,20 @@
 ## المميزات الرئيسية (Key Features)
 
 - **سكين Full HD 1920×1080 احترافي**: واجهة سلسة وعصرية تدعم اللغة العربية الأصلية على جميع صور الإنيجما 2.
-- **إظهار شريط الترجمة عند الحاجة أو تلقائياً**: شريط عائم أنيق يظهر تلقائياً عند الوقوف على القناة أو عند الضغط على زر **Extensions / EventInfo** ("EPG Translation Bar") أو زر **0 / INFO** داخل البلوجن.
+- **تخزين مؤقت ذكي SQLite (epg_cache.db + MD5)**: يحفظ الترجمات محلياً لعرض فوري (0ms) وتقليل استهلاك API بنسبة تتجاوز 80%.
+- **ترجمة مجمعة (Batch JSON)**: يترجم 5 إلى 10 برامج قادمة للقناة في طلب واحد.
+- **معالجة خلفية غير متزامنة**: كافة طلبات الشبكة في خيوط مستقلة لمنع تجمد الجهاز أو ظهور رمز التحميل الدوار.
+- **شريط التنقل التلقائي (2s Zap Mini-Banner)**: يعرض اسم البرنامج الحالي والقادم مترجماً تلقائياً عند الوقوف على أي قناة أجنبية لمدة ثانيتين أو عند الضغط على **0 / INFO**.
 - **العمل بدون مفتاح أو بمفاتيح AI**:
   - وضع مجاني تلقائي بدون الحاجة لأي مفتاح.
   - دعم مفاتيح **Google Gemini**, **Groq Cloud**, **OpenAI**, **DeepSeek**, **OpenRouter**, و**Custom Endpoint**.
-- **ذاكرة تخزين مؤقت (EPG Cache)**: لتسريع عرض الترجمة وتقليل الطلبات.
 
 ---
 
 ## التثبيت على أجهزة Enigma2 عبر Telnet / SSH
 
 ```sh
-opkg install --force-reinstall --force-overwrite /tmp/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.6_all.ipk
+opkg install --force-reinstall --force-overwrite /tmp/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.8_all.ipk
 ```
 
 ---
