@@ -20,7 +20,7 @@
 ## التثبيت على أجهزة Enigma2 عبر Telnet / SSH
 
 ```sh
-opkg install --force-reinstall --force-overwrite /tmp/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.8_all.ipk
+opkg install --force-reinstall --force-overwrite /tmp/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.0.9_all.ipk
 ```
 
 ---

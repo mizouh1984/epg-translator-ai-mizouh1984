@@ -37,7 +37,7 @@ DEFAULT_CONFIG = {
     "skip_same_lang": True,
     "fallback_free_no_key": True,
     "ota_version_url": "",
-    "installed_version": "1.0.8"
+    "installed_version": "1.0.9"
 }
 
 def _load_keys_txt(cfg):

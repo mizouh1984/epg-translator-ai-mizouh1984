@@ -81,6 +81,21 @@ def _fmt_ev_time(begin_ts, dur):
     return "%s - %s" % (t1, t2)
 
 
+def _compose_epg_block(title, short_desc, ext_desc):
+    t_str = (title or u"").strip()
+    s_str = (short_desc or u"").strip()
+    e_str = (ext_desc or u"").strip()
+    parts = []
+    if t_str:
+        parts.append(t_str)
+    if s_str and s_str != t_str and (s_str not in t_str):
+        if not e_str or not e_str.startswith(s_str):
+            parts.append(s_str)
+    if e_str and e_str != t_str and e_str != s_str:
+        parts.append(e_str)
+    return u"\n\n".join(parts)
+
+
 def _read_upcoming_epg(session, max_events=8):
     service = session.nav.getCurrentService()
     ref = session.nav.getCurrentlyPlayingServiceReference()
@@ -92,6 +107,7 @@ def _read_upcoming_epg(session, max_events=8):
     epg = eEPGCache.getInstance()
     ref_str = ref.toString() if ref else ""
     events = []
+    seen_begins = set()
 
     if epg and ref_str:
         try:
@@ -104,9 +120,11 @@ def _read_upcoming_epg(session, max_events=8):
                     _eid, begin_ts, dur, ev_title, ev_short, ev_ext = row[:6]
                     if not ev_title and not ev_short and not ev_ext:
                         continue
+                    b_ts = begin_ts or 0
+                    seen_begins.add(b_ts)
                     events.append({
-                        "begin": begin_ts or 0,
-                        "time": _fmt_ev_time(begin_ts or 0, dur or 0),
+                        "begin": b_ts,
+                        "time": _fmt_ev_time(b_ts, dur or 0),
                         "title": ev_title or "",
                         "short": ev_short or "",
                         "ext": ev_ext or "",
@@ -116,17 +134,20 @@ def _read_upcoming_epg(session, max_events=8):
         except Exception:
             events = []
 
-    if not events and epg and ref:
+    if len(events) < 2 and epg and ref:
         for offset in (0, 1):
             try:
                 ev = epg.lookupEventTime(ref, -1, offset)
                 if ev:
                     begin_ts = ev.getBeginTime() or 0
+                    if begin_ts in seen_begins:
+                        continue
                     dur = ev.getDuration() or 0
                     ev_title = ev.getEventName() or ""
                     ev_short = ev.getShortDescription() or ""
                     ev_ext = ev.getExtendedDescription() or ""
                     if ev_title or ev_short or ev_ext:
+                        seen_begins.add(begin_ts)
                         events.append({
                             "begin": begin_ts,
                             "time": _fmt_ev_time(begin_ts, dur),
@@ -155,19 +176,18 @@ def _read_upcoming_epg(session, max_events=8):
 
 
 class EpgTranslatorLiveBanner(Screen):
-    skin = """<screen name="EpgTranslatorLiveBanner" position="100,664" size="1720,356" title="Live EPG Mini-Banner" flags="wfNoBorder" zPosition="10" backgroundColor="#0b111e">
-    <eLabel position="0,0" size="1720,4" backgroundColor="#f59e0b" zPosition="1" />
-    <eLabel position="0,4" size="1720,56" backgroundColor="#111a2e" zPosition="-1" />
-    <widget name="banner_engine" position="28,12" size="760,40" font="Regular;22" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
-    <widget name="banner_channel" position="800,12" size="892,40" font="Regular;26" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
-    <eLabel position="0,60" size="1720,1" backgroundColor="#1e293b" zPosition="1" />
-    <widget name="banner_now_tag" position="1440,72" size="248,42" font="Regular;24" halign="right" valign="center" foregroundColor="#fbbf24" transparent="1" />
-    <widget name="banner_title" position="32,70" size="1396,48" font="Regular;32" halign="right" valign="center" foregroundColor="#ffffff" transparent="1" />
-    <widget name="banner_desc" position="32,124" size="1656,144" font="Regular;24" halign="right" valign="top" foregroundColor="#e2e8f0" transparent="1" />
-    <eLabel position="0,278" size="1720,1" backgroundColor="#1e293b" zPosition="1" />
-    <eLabel position="0,279" size="1720,77" backgroundColor="#0f172a" zPosition="-1" />
-    <widget name="banner_next_tag" position="1440,292" size="248,48" font="Regular;24" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
-    <widget name="banner_next" position="32,292" size="1396,48" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    skin = """<screen name="EpgTranslatorLiveBanner" position="70,560" size="1780,464" title="Live EPG Mini-Banner" flags="wfNoBorder" zPosition="10" backgroundColor="#0b111e">
+    <eLabel position="0,0" size="1780,4" backgroundColor="#f59e0b" zPosition="1" />
+    <eLabel position="0,4" size="1780,62" backgroundColor="#111a2e" zPosition="-1" />
+    <widget name="banner_engine" position="28,12" size="820,46" font="Regular;24" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
+    <widget name="banner_channel" position="860,12" size="892,46" font="Regular;28" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <eLabel position="0,66" size="1780,1" backgroundColor="#1e293b" zPosition="1" />
+    <widget name="banner_now_tag" position="1500,82" size="252,48" font="Regular;28" halign="right" valign="top" foregroundColor="#fbbf24" transparent="1" />
+    <widget name="banner_body" position="32,82" size="1452,262" font="Regular;32" halign="right" valign="top" foregroundColor="#ffffff" transparent="1" />
+    <eLabel position="0,354" size="1780,1" backgroundColor="#1e293b" zPosition="1" />
+    <eLabel position="0,355" size="1780,109" backgroundColor="#0f172a" zPosition="-1" />
+    <widget name="banner_next_tag" position="1500,364" size="252,92" font="Regular;28" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="banner_next" position="32,364" size="1452,92" font="Regular;28" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
   </screen>"""
 
     def __init__(self, session):
@@ -175,8 +195,7 @@ class EpgTranslatorLiveBanner(Screen):
         self["banner_engine"] = Label("")
         self["banner_channel"] = Label("")
         self["banner_now_tag"] = Label("")
-        self["banner_title"] = Label("")
-        self["banner_desc"] = Label("")
+        self["banner_body"] = Label("")
         self["banner_next_tag"] = Label("")
         self["banner_next"] = Label("")
         self.hide_timer = eTimer()
@@ -194,18 +213,12 @@ class EpgTranslatorLiveBanner(Screen):
         ch_line = "%s  (%s)" % (channel, time_str) if time_str else channel
         self["banner_channel"].setText(_format_text(cfg, ch_line))
         self["banner_now_tag"].setText(_format_text(cfg, t(ui_lang, "now_playing"), force_rtl=(ui_lang == "ar")))
-        self["banner_title"].setText(_format_text(cfg, res.get("title", "")))
-        combined = []
-        if res.get("short_desc"):
-            combined.append(res["short_desc"])
-        if res.get("ext_desc"):
-            combined.append(res["ext_desc"])
-        desc_text = u" — ".join(combined) if combined else ""
-        self["banner_desc"].setText(_format_text(cfg, desc_text))
+        body_text = _compose_epg_block(res.get("title", ""), res.get("short_desc", ""), res.get("ext_desc", ""))
+        self["banner_body"].setText(_format_text(cfg, body_text))
 
         self["banner_next_tag"].setText(_format_text(cfg, t(ui_lang, "next_event"), force_rtl=(ui_lang == "ar")))
-        if next_res and next_res.get("title"):
-            nt = next_res.get("title", "")
+        if next_res and (next_res.get("title") or next_res.get("short_desc")):
+            nt = next_res.get("title") or next_res.get("short_desc") or ""
             n_time = (next_ev or {}).get("time", "")
             n_line = u"(%s) %s" % (n_time, nt) if n_time else nt
             self["banner_next"].setText(_format_text(cfg, n_line))
@@ -407,19 +420,19 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
     skin = """<screen name="EpgTranslatorSetup" position="0,0" size="1920,1080" title="Epg translator ai mizouh1984 Setup" flags="wfNoBorder" backgroundColor="#0b111e">
     <eLabel position="0,0" size="1920,108" backgroundColor="#111a2e" zPosition="-1" />
     <eLabel position="0,108" size="1920,2" backgroundColor="#1e293b" zPosition="1" />
-    <widget name="setup_header" position="60,22" size="1800,64" font="Regular;34" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="setup_header" position="60,22" size="1800,64" font="Regular;36" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
 
     <eLabel position="120,145" size="1680,775" backgroundColor="#111a2e" zPosition="-1" />
-    <widget name="config" position="160,175" size="1600,640" itemHeight="52" font="Regular;26" scrollbarMode="showOnDemand" transparent="1" />
-    <widget name="hint_label" position="160,830" size="1600,72" font="Regular;24" halign="right" valign="center" foregroundColor="#fbbf24" transparent="1" />
+    <widget name="config" position="160,175" size="1600,640" itemHeight="54" font="Regular;28" scrollbarMode="showOnDemand" transparent="1" />
+    <widget name="hint_label" position="160,830" size="1600,72" font="Regular;26" halign="right" valign="center" foregroundColor="#fbbf24" transparent="1" />
 
     <eLabel position="0,972" size="1920,108" backgroundColor="#0e1628" zPosition="-1" />
-    <eLabel position="90,1004" size="26,38" backgroundColor="#ef4444" zPosition="1" />
-    <widget name="key_red" position="130,1000" size="400,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
-    <eLabel position="590,1004" size="26,38" backgroundColor="#10b981" zPosition="1" />
-    <widget name="key_green" position="630,1000" size="400,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
-    <eLabel position="1090,1004" size="26,38" backgroundColor="#3b82f6" zPosition="1" />
-    <widget name="key_blue" position="1130,1000" size="500,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <widget name="key_red" position="90,998" size="380,52" font="Regular;28" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <eLabel position="484,1005" size="28,38" backgroundColor="#ef4444" zPosition="1" />
+    <widget name="key_green" position="580,998" size="380,52" font="Regular;28" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <eLabel position="974,1005" size="28,38" backgroundColor="#10b981" zPosition="1" />
+    <widget name="key_blue" position="1080,998" size="540,52" font="Regular;28" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <eLabel position="1634,1005" size="28,38" backgroundColor="#3b82f6" zPosition="1" />
   </screen>"""
 
     def __init__(self, session):
@@ -544,54 +557,50 @@ class EpgTranslatorMain(Screen):
     <!-- Top Broadcast Header -->
     <eLabel position="0,0" size="1920,108" backgroundColor="#111a2e" zPosition="-1" />
     <eLabel position="0,108" size="1920,2" backgroundColor="#1e293b" zPosition="1" />
-    <widget name="header_title" position="540,22" size="1320,64" font="Regular;34" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
-    <widget name="version_label" position="60,28" size="460,52" font="Regular;22" halign="left" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="header_title" position="540,22" size="1320,64" font="Regular;36" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <widget name="version_label" position="60,28" size="460,52" font="Regular;24" halign="left" valign="center" foregroundColor="#f59e0b" transparent="1" />
 
     <!-- Channel & Status Bar -->
-    <eLabel position="60,132" size="1800,102" backgroundColor="#131d33" zPosition="-1" />
-    <eLabel position="60,132" size="1800,1" backgroundColor="#1e293b" zPosition="1" />
-    <widget name="channel_name" position="960,144" size="870,44" font="Regular;32" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
-    <widget name="event_time" position="960,192" size="870,32" font="Regular;22" halign="right" valign="center" foregroundColor="#94a3b8" transparent="1" />
-    <widget name="provider_status" position="90,142" size="840,42" font="Regular;24" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
-    <widget name="bar_hint" position="90,188" size="840,36" font="Regular;22" halign="left" valign="center" foregroundColor="#fbbf24" transparent="1" />
+    <eLabel position="56,128" size="1808,106" backgroundColor="#131d33" zPosition="-1" />
+    <eLabel position="56,128" size="1808,1" backgroundColor="#1e293b" zPosition="1" />
+    <widget name="channel_name" position="960,138" size="876,46" font="Regular;34" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="event_time" position="960,188" size="876,36" font="Regular;24" halign="right" valign="center" foregroundColor="#94a3b8" transparent="1" />
+    <widget name="provider_status" position="86,138" size="844,44" font="Regular;26" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
+    <widget name="bar_hint" position="86,186" size="844,40" font="Regular;24" halign="left" valign="center" foregroundColor="#fbbf24" transparent="1" />
 
     <!-- Dual EPG Panels: Original (Left) & Auto/AI Translated (Right) -->
-    <eLabel position="60,256" size="880,620" backgroundColor="#111a2e" zPosition="-1" />
-    <eLabel position="980,256" size="880,620" backgroundColor="#111a2e" zPosition="-1" />
-    <eLabel position="60,320" size="880,1" backgroundColor="#1e293b" zPosition="1" />
-    <eLabel position="980,320" size="880,1" backgroundColor="#1e293b" zPosition="1" />
+    <eLabel position="56,252" size="884,604" backgroundColor="#111a2e" zPosition="-1" />
+    <eLabel position="980,252" size="884,604" backgroundColor="#111a2e" zPosition="-1" />
+    <eLabel position="56,314" size="884,1" backgroundColor="#1e293b" zPosition="1" />
+    <eLabel position="980,314" size="884,1" backgroundColor="#1e293b" zPosition="1" />
 
-    <widget name="orig_header" position="88,266" size="824,46" font="Regular;26" halign="left" valign="center" foregroundColor="#94a3b8" transparent="1" />
-    <widget name="orig_title" position="88,338" size="824,84" font="Regular;30" halign="left" valign="top" foregroundColor="#e2e8f0" transparent="1" />
-    <widget name="orig_short" position="88,428" size="824,68" font="Regular;24" halign="left" valign="top" foregroundColor="#94a3b8" transparent="1" />
-    <widget name="orig_ext" position="88,506" size="824,352" font="Regular;26" halign="left" valign="top" foregroundColor="#cbd5e1" transparent="1" />
+    <widget name="orig_header" position="84,260" size="828,48" font="Regular;28" halign="left" valign="center" foregroundColor="#94a3b8" transparent="1" />
+    <widget name="orig_body" position="84,328" size="828,512" font="Regular;32" halign="left" valign="top" foregroundColor="#e2e8f0" transparent="1" />
 
-    <widget name="trans_header" position="1008,266" size="824,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
-    <widget name="trans_title" position="1008,338" size="824,84" font="Regular;32" halign="right" valign="top" foregroundColor="#ffffff" transparent="1" />
-    <widget name="trans_short" position="1008,428" size="824,68" font="Regular;24" halign="right" valign="top" foregroundColor="#fbbf24" transparent="1" />
-    <widget name="trans_ext" position="1008,506" size="824,352" font="Regular;28" halign="right" valign="top" foregroundColor="#f1f5f9" transparent="1" />
+    <widget name="trans_header" position="1008,260" size="828,48" font="Regular;28" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="trans_body" position="1008,328" size="828,512" font="Regular;34" halign="right" valign="top" foregroundColor="#ffffff" transparent="1" />
 
     <!-- Next Program Batch Strip -->
-    <eLabel position="60,890" size="1800,66" backgroundColor="#131d33" zPosition="-1" />
-    <eLabel position="60,890" size="1800,1" backgroundColor="#1e293b" zPosition="1" />
-    <widget name="next_header" position="1520,899" size="312,48" font="Regular;24" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
-    <widget name="next_title" position="88,899" size="1420,48" font="Regular;26" halign="right" valign="center" foregroundColor="#e2e8f0" transparent="1" />
+    <eLabel position="56,868" size="1808,92" backgroundColor="#131d33" zPosition="-1" />
+    <eLabel position="56,868" size="1808,1" backgroundColor="#1e293b" zPosition="1" />
+    <widget name="next_header" position="1540,874" size="296,80" font="Regular;28" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="next_title" position="84,874" size="1436,80" font="Regular;28" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
 
     <!-- Bottom Remote Key Bar (Red / Green / Yellow / Blue) -->
     <eLabel position="0,972" size="1920,108" backgroundColor="#0e1628" zPosition="-1" />
     <eLabel position="0,972" size="1920,2" backgroundColor="#1e293b" zPosition="1" />
 
-    <eLabel position="90,1004" size="26,38" backgroundColor="#ef4444" zPosition="1" />
-    <widget name="key_red" position="130,1000" size="340,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <widget name="key_red" position="90,998" size="330,52" font="Regular;28" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <eLabel position="434,1005" size="28,38" backgroundColor="#ef4444" zPosition="1" />
 
-    <eLabel position="530,1004" size="26,38" backgroundColor="#10b981" zPosition="1" />
-    <widget name="key_green" position="570,1000" size="360,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <widget name="key_green" position="530,998" size="330,52" font="Regular;28" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <eLabel position="874,1005" size="28,38" backgroundColor="#10b981" zPosition="1" />
 
-    <eLabel position="990,1004" size="26,38" backgroundColor="#eab308" zPosition="1" />
-    <widget name="key_yellow" position="1030,1000" size="360,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <widget name="key_yellow" position="970,998" size="330,52" font="Regular;28" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <eLabel position="1314,1005" size="28,38" backgroundColor="#eab308" zPosition="1" />
 
-    <eLabel position="1450,1004" size="26,38" backgroundColor="#3b82f6" zPosition="1" />
-    <widget name="key_blue" position="1490,1000" size="370,46" font="Regular;26" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <widget name="key_blue" position="1410,998" size="390,52" font="Regular;28" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+    <eLabel position="1814,1005" size="28,38" backgroundColor="#3b82f6" zPosition="1" />
   </screen>"""
 
     def __init__(self, session):
@@ -609,13 +618,9 @@ class EpgTranslatorMain(Screen):
         self["provider_status"] = Label("")
         self["bar_hint"] = Label("")
         self["orig_header"] = Label("")
-        self["orig_title"] = Label("")
-        self["orig_short"] = Label("")
-        self["orig_ext"] = Label("")
+        self["orig_body"] = Label("")
         self["trans_header"] = Label("")
-        self["trans_title"] = Label("")
-        self["trans_short"] = Label("")
-        self["trans_ext"] = Label("")
+        self["trans_body"] = Label("")
         self["next_header"] = Label("")
         self["next_title"] = Label("")
         self["key_red"] = Label("")
@@ -677,9 +682,8 @@ class EpgTranslatorMain(Screen):
             self.current_event.get("ext", "")
         )
         if cached_now:
-            self["trans_title"].setText(self._fmt(cached_now.get("title", "")))
-            self["trans_short"].setText(self._fmt(cached_now.get("short_desc", "")))
-            self["trans_ext"].setText(self._fmt(cached_now.get("ext_desc", "")))
+            now_block = _compose_epg_block(cached_now.get("title", ""), cached_now.get("short_desc", ""), cached_now.get("ext_desc", ""))
+            self["trans_body"].setText(self._fmt(now_block))
             if len(events) > 1:
                 cached_next = get_cached_translation(
                     self.cfg,
@@ -689,7 +693,7 @@ class EpgTranslatorMain(Screen):
                 )
                 if cached_next:
                     n_time = events[1].get("time", "")
-                    nt = cached_next.get("title", "")
+                    nt = cached_next.get("title") or cached_next.get("short_desc") or ""
                     self["next_title"].setText(self._fmt(u"(%s) %s" % (n_time, nt) if n_time else nt))
                 else:
                     self.startTranslation(silent_header=True)
@@ -707,14 +711,10 @@ class EpgTranslatorMain(Screen):
         self["channel_name"].setText(self._fmt(ev["channel"]))
         self["event_time"].setText(ev["time"])
         if not ev["title"] and not ev["short"] and not ev["ext"]:
-            self["orig_title"].setText(t(self.ui_lang, "no_epg"))
-            self["orig_short"].setText("")
-            self["orig_ext"].setText("")
+            self["orig_body"].setText(t(self.ui_lang, "no_epg"))
             self["next_title"].setText("")
         else:
-            self["orig_title"].setText(ev["title"])
-            self["orig_short"].setText(ev["short"])
-            self["orig_ext"].setText(ev["ext"])
+            self["orig_body"].setText(_compose_epg_block(ev["title"], ev["short"], ev["ext"]))
             if ev.get("next_title"):
                 n_time = ev.get("next_time", "")
                 nt = ev.get("next_title", "")
@@ -743,9 +743,7 @@ class EpgTranslatorMain(Screen):
         if not events:
             return
         if not silent_header:
-            self["trans_title"].setText(self._fmt(t(self.ui_lang, "translating")))
-            self["trans_short"].setText("")
-            self["trans_ext"].setText("")
+            self["trans_body"].setText(self._fmt(t(self.ui_lang, "translating")))
 
         def worker():
             try:
@@ -754,19 +752,18 @@ class EpgTranslatorMain(Screen):
                 res_next = results[1] if len(results) > 1 else None
                 ev_next = events[1] if len(events) > 1 else None
                 def apply_ok():
-                    self["trans_title"].setText(self._fmt(res_now.get("title", "")))
-                    self["trans_short"].setText(self._fmt(res_now.get("short_desc", "")))
-                    self["trans_ext"].setText(self._fmt(res_now.get("ext_desc", "")))
-                    if res_next and res_next.get("title"):
+                    now_block = _compose_epg_block(res_now.get("title", ""), res_now.get("short_desc", ""), res_now.get("ext_desc", ""))
+                    self["trans_body"].setText(self._fmt(now_block))
+                    if res_next and (res_next.get("title") or res_next.get("short_desc")):
                         n_time = (ev_next or {}).get("time", "")
-                        nt = res_next.get("title", "")
+                        nt = res_next.get("title") or res_next.get("short_desc") or ""
                         self["next_title"].setText(self._fmt(u"(%s) %s" % (n_time, nt) if n_time else nt))
                 self._schedule_ui(apply_ok)
             except Exception as exc:
                 msg = str(exc)
                 if not silent_header:
                     def apply_err():
-                        self["trans_title"].setText(self._fmt(msg))
+                        self["trans_body"].setText(self._fmt(msg))
                     self._schedule_ui(apply_err)
 
         th = threading.Thread(target=worker)
@@ -810,14 +807,14 @@ class EpgTranslatorMain(Screen):
         th.start()
 
     def checkOnlineUpdate(self):
-        prev_title = self["trans_title"].getText() if hasattr(self["trans_title"], "getText") else ""
-        self["trans_title"].setText(self._fmt(t(self.ui_lang, "checking_update")))
+        prev_body = self["trans_body"].getText() if hasattr(self["trans_body"], "getText") else ""
+        self["trans_body"].setText(self._fmt(t(self.ui_lang, "checking_update")))
 
         def worker():
             try:
                 info = check_remote_version(self.cfg)
                 def show_res():
-                    self["trans_title"].setText(prev_title)
+                    self["trans_body"].setText(prev_body)
                     if info["has_update"]:
                         self.pending_ipk_url = info["ipk_url"]
                         prompt = "%s (v%s -> v%s)\n%s" % (
@@ -843,7 +840,7 @@ class EpgTranslatorMain(Screen):
             except Exception as exc:
                 err_txt = "Update check failed: %s" % str(exc)
                 def show_err():
-                    self["trans_title"].setText(prev_title)
+                    self["trans_body"].setText(prev_body)
                     self.session.open(MessageBox, err_txt, MessageBox.TYPE_ERROR, timeout=6)
                 self._schedule_ui(show_err)
 
@@ -854,7 +851,7 @@ class EpgTranslatorMain(Screen):
     def _confirmInstallUpdate(self, confirmed):
         if not confirmed or not self.pending_ipk_url:
             return
-        self["trans_title"].setText(self._fmt(t(self.ui_lang, "downloading_ipk")))
+        self["trans_body"].setText(self._fmt(t(self.ui_lang, "downloading_ipk")))
 
         def worker():
             try:
