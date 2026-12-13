@@ -22,7 +22,8 @@ DEFAULT_CONFIG = {
         "openai": "",
         "deepseek": "",
         "openrouter": "",
-        "custom": ""
+        "custom": "",
+        "tmdb": ""
     },
     "target_lang": "ar",
     "ui_lang": "ar",
@@ -36,8 +37,12 @@ DEFAULT_CONFIG = {
     "batch_size": 8,
     "skip_same_lang": True,
     "fallback_free_no_key": True,
+    "tmdb_enabled": True,
+    "sanitize_titles": True,
+    "double_ok_secondbar": True,
+    "poster_dir": "auto",
     "ota_version_url": "",
-    "installed_version": "1.0.9"
+    "installed_version": "1.1.6"
 }
 
 def _load_keys_txt(cfg):
@@ -70,11 +75,11 @@ def _load_keys_txt(cfg):
 def _save_keys_txt(cfg):
     try:
         lines = [
-            "# Epg translator ai mizouh1984 - AI Keys File",
+            "# Epg translator ai mizouh1984 - AI & TMDB Keys File",
             "# Path: /etc/enigma2/epgtranslator_keys.txt",
             "# Optional: plugin also works without keys using Free Auto Mode.",
         ]
-        for k in ("gemini", "groq", "openai", "deepseek", "openrouter", "custom"):
+        for k in ("gemini", "groq", "openai", "deepseek", "openrouter", "custom", "tmdb"):
             lines.append("%s=%s" % (k, cfg.get("api_keys", {}).get(k, "")))
         with open(KEYS_TXT_FILE, "w") as f:
             f.write("\n".join(lines) + "\n")

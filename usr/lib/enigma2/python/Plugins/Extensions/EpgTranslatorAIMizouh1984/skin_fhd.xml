@@ -16,17 +16,23 @@
     <widget name="provider_status" position="86,138" size="844,44" font="Regular;26" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
     <widget name="bar_hint" position="86,186" size="844,40" font="Regular;24" halign="left" valign="center" foregroundColor="#fbbf24" transparent="1" />
 
-    <!-- Dual EPG Panels: Original (Left) & Auto/AI Translated (Right) -->
-    <eLabel position="56,252" size="884,604" backgroundColor="#111a2e" zPosition="-1" />
-    <eLabel position="980,252" size="884,604" backgroundColor="#111a2e" zPosition="-1" />
-    <eLabel position="56,314" size="884,1" backgroundColor="#1e293b" zPosition="1" />
-    <eLabel position="980,314" size="884,1" backgroundColor="#1e293b" zPosition="1" />
+    <!-- 3-Column EPG Layout: Original (Left), TMDB Poster (Center), Translated Arabic/Target (Right) -->
+    <eLabel position="56,252" size="744,604" backgroundColor="#111a2e" zPosition="-1" />
+    <eLabel position="820,252" size="280,604" backgroundColor="#111a2e" zPosition="-1" />
+    <eLabel position="1120,252" size="744,604" backgroundColor="#111a2e" zPosition="-1" />
 
-    <widget name="orig_header" position="84,260" size="828,48" font="Regular;28" halign="left" valign="center" foregroundColor="#94a3b8" transparent="1" />
-    <widget name="orig_body" position="84,328" size="828,512" font="Regular;32" halign="left" valign="top" foregroundColor="#e2e8f0" transparent="1" />
+    <eLabel position="56,314" size="744,1" backgroundColor="#1e293b" zPosition="1" />
+    <eLabel position="1120,314" size="744,1" backgroundColor="#1e293b" zPosition="1" />
 
-    <widget name="trans_header" position="1008,260" size="828,48" font="Regular;28" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
-    <widget name="trans_body" position="1008,328" size="828,512" font="Regular;34" halign="right" valign="top" foregroundColor="#ffffff" transparent="1" />
+    <widget name="orig_header" position="80,260" size="696,48" font="Regular;26" halign="left" valign="center" foregroundColor="#94a3b8" transparent="1" />
+    <widget name="orig_body" position="80,328" size="696,512" font="Regular;30" halign="left" valign="top" foregroundColor="#e2e8f0" transparent="1" />
+
+    <widget name="poster" position="836,268" size="248,372" zPosition="2" alphatest="blend" scale="1" transparent="1" />
+    <widget name="tmdb_title" position="834,654" size="252,110" font="Regular;24" halign="center" valign="top" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="tmdb_info" position="834,772" size="252,68" font="Regular;22" halign="center" valign="center" foregroundColor="#10b981" transparent="1" />
+
+    <widget name="trans_header" position="1144,260" size="696,48" font="Regular;26" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="trans_body" position="1144,328" size="696,512" font="Regular;34" halign="right" valign="top" foregroundColor="#ffffff" transparent="1" />
 
     <!-- Next Program Batch Strip -->
     <eLabel position="56,868" size="1808,92" backgroundColor="#131d33" zPosition="-1" />
@@ -51,19 +57,60 @@
     <eLabel position="1814,1005" size="28,38" backgroundColor="#3b82f6" zPosition="1" />
   </screen>
 
-  <!-- Non-blocking Live Zap Auto-Translation Banner (Appears automatically on channel switch) -->
-  <screen name="EpgTranslatorLiveBanner" position="70,560" size="1780,464" title="Live EPG Mini-Banner" flags="wfNoBorder" zPosition="10" backgroundColor="#0b111e">
+  <!-- Non-blocking Live Zap Auto-Translation Mini-Bar with Now & Next Posters -->
+  <screen name="EpgTranslatorLiveBanner" position="70,516" size="1780,520" title="Live EPG Mini-Banner" flags="wfNoBorder" zPosition="10" backgroundColor="#0b111e">
     <eLabel position="0,0" size="1780,4" backgroundColor="#f59e0b" zPosition="1" />
-    <eLabel position="0,4" size="1780,62" backgroundColor="#111a2e" zPosition="-1" />
-    <widget name="banner_engine" position="28,12" size="820,46" font="Regular;24" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
-    <widget name="banner_channel" position="860,12" size="892,46" font="Regular;28" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <eLabel position="0,4" size="1780,60" backgroundColor="#111a2e" zPosition="-1" />
+    <widget name="banner_engine" position="28,12" size="820,44" font="Regular;24" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
+    <widget name="banner_channel" position="860,12" size="892,44" font="Regular;28" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
     <eLabel position="0,66" size="1780,1" backgroundColor="#1e293b" zPosition="1" />
-    <widget name="banner_now_tag" position="1500,82" size="252,48" font="Regular;28" halign="right" valign="top" foregroundColor="#fbbf24" transparent="1" />
-    <widget name="banner_body" position="32,82" size="1452,262" font="Regular;32" halign="right" valign="top" foregroundColor="#ffffff" transparent="1" />
-    <eLabel position="0,354" size="1780,1" backgroundColor="#1e293b" zPosition="1" />
-    <eLabel position="0,355" size="1780,109" backgroundColor="#0f172a" zPosition="-1" />
-    <widget name="banner_next_tag" position="1500,364" size="252,92" font="Regular;28" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
-    <widget name="banner_next" position="32,364" size="1452,92" font="Regular;28" halign="right" valign="center" foregroundColor="#f8fafc" transparent="1" />
+
+    <!-- Current Event Poster (Left) + Clear Unclipped Title & Synopsis (Right) -->
+    <widget name="banner_poster" position="24,74" size="196,288" zPosition="2" alphatest="blend" scale="1" transparent="1" />
+    <widget name="banner_title" position="236,72" size="1270,92" font="Regular;28" halign="right" valign="top" foregroundColor="#fde68a" transparent="1" />
+    <widget name="banner_now_tag" position="1520,74" size="232,50" font="Regular;26" halign="right" valign="top" foregroundColor="#fbbf24" transparent="1" />
+    <widget name="banner_body" position="236,168" size="1516,196" font="Regular;26" halign="right" valign="top" foregroundColor="#ffffff" transparent="1" />
+
+    <eLabel position="0,372" size="1780,1" backgroundColor="#1e293b" zPosition="1" />
+    <eLabel position="0,373" size="1780,147" backgroundColor="#0f172a" zPosition="-1" />
+
+    <!-- Dual Upcoming Posters (Next + After Next) + Translated Next Program -->
+    <widget name="banner_next_poster" position="24,382" size="84,126" zPosition="2" alphatest="blend" scale="1" transparent="1" />
+    <widget name="banner_third_poster" position="126,382" size="84,126" zPosition="2" alphatest="blend" scale="1" transparent="1" />
+    <widget name="banner_next" position="236,382" size="1270,130" font="Regular;24" halign="right" valign="top" foregroundColor="#f8fafc" transparent="1" />
+    <widget name="banner_next_tag" position="1520,382" size="232,54" font="Regular;26" halign="right" valign="top" foregroundColor="#f59e0b" transparent="1" />
+  </screen>
+
+  <!-- Double-OK (2x OK) Full Broadcast SecondInfoBar Overlay with Dual Posters -->
+  <screen name="EpgTranslatorSecondInfoBar" position="60,80" size="1800,920" title="Epg translator ai mizouh1984 - SecondInfoBar" flags="wfNoBorder" zPosition="12" backgroundColor="#0b111e">
+    <eLabel position="0,0" size="1800,4" backgroundColor="#f59e0b" zPosition="1" />
+    <eLabel position="0,4" size="1800,74" backgroundColor="#111a2e" zPosition="-1" />
+    <widget name="sb_engine" position="32,14" size="810,52" font="Regular;24" halign="left" valign="center" foregroundColor="#10b981" transparent="1" />
+    <widget name="sb_channel" position="860,14" size="908,52" font="Regular;32" halign="right" valign="center" foregroundColor="#f59e0b" transparent="1" />
+    <eLabel position="0,78" size="1800,2" backgroundColor="#1e293b" zPosition="1" />
+
+    <!-- Row 1: Current Event Poster + Full Translated Info -->
+    <eLabel position="0,84" size="1800,418" backgroundColor="#0d1526" zPosition="-1" />
+    <widget name="sb_now_poster" position="32,100" size="256,384" zPosition="2" alphatest="blend" scale="1" transparent="1" />
+    <widget name="sb_now_title" position="310,94" size="1154,92" font="Regular;28" halign="right" valign="top" foregroundColor="#ffffff" transparent="1" />
+    <widget name="sb_now_header" position="1480,96" size="288,52" font="Regular;26" halign="right" valign="top" foregroundColor="#fbbf24" transparent="1" />
+    <widget name="sb_now_meta" position="310,190" size="1458,38" font="Regular;23" halign="right" valign="center" foregroundColor="#10b981" transparent="1" />
+    <widget name="sb_now_body" position="310,232" size="1458,256" font="Regular;26" halign="right" valign="top" foregroundColor="#e2e8f0" transparent="1" />
+
+    <eLabel position="0,506" size="1800,2" backgroundColor="#1e293b" zPosition="1" />
+
+    <!-- Row 2: Dual Upcoming Event Posters + Next Translated Event Info -->
+    <eLabel position="0,508" size="1800,366" backgroundColor="#0f172a" zPosition="-1" />
+    <widget name="sb_next_poster" position="32,524" size="220,330" zPosition="2" alphatest="blend" scale="1" transparent="1" />
+    <widget name="sb_third_poster" position="276,524" size="152,228" zPosition="2" alphatest="blend" scale="1" transparent="1" />
+    <widget name="sb_third_label" position="272,760" size="160,96" font="Regular;20" halign="center" valign="top" foregroundColor="#94a3b8" transparent="1" />
+    <widget name="sb_next_title" position="450,518" size="1014,88" font="Regular;26" halign="right" valign="top" foregroundColor="#ffffff" transparent="1" />
+    <widget name="sb_next_header" position="1480,520" size="288,52" font="Regular;26" halign="right" valign="top" foregroundColor="#f59e0b" transparent="1" />
+    <widget name="sb_next_meta" position="450,610" size="1318,36" font="Regular;22" halign="right" valign="center" foregroundColor="#38bdf8" transparent="1" />
+    <widget name="sb_next_body" position="450,650" size="1318,214" font="Regular;25" halign="right" valign="top" foregroundColor="#cbd5e1" transparent="1" />
+
+    <eLabel position="0,874" size="1800,46" backgroundColor="#0e1628" zPosition="-1" />
+    <widget name="sb_footer" position="32,880" size="1736,34" font="Regular;22" halign="center" valign="center" foregroundColor="#94a3b8" transparent="1" />
   </screen>
 
   <screen name="EpgTranslatorSetup" position="0,0" size="1920,1080" title="Epg translator ai mizouh1984 Setup" flags="wfNoBorder" backgroundColor="#0b111e">

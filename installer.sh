@@ -1,7 +1,7 @@
 #!/bin/sh
 # Auto-installer for Epg translator ai mizouh1984 (BusyBox /bin/sh & POSIX compatible)
 PKG_NAME="enigma2-plugin-extensions-epgtranslator-ai-mizouh1984"
-DEF_VER="1.0.9"
+DEF_VER="1.1.6"
 IPK_URL="$1"
 TMP_DIR="/tmp"
 TMP_IPK="$TMP_DIR/${PKG_NAME}_latest.ipk"

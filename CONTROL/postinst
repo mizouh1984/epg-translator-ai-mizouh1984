@@ -15,7 +15,8 @@ cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
     "openai": "",
     "deepseek": "",
     "openrouter": "",
-    "custom": ""
+    "custom": "",
+    "tmdb": ""
   },
   "target_lang": "ar",
   "ui_lang": "ar",
@@ -29,6 +30,10 @@ cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
   "batch_size": 8,
   "skip_same_lang": true,
   "fallback_free_no_key": true,
+  "tmdb_enabled": true,
+  "sanitize_titles": true,
+  "double_ok_secondbar": true,
+  "poster_dir": "auto",
   "ota_version_url": ""
 }
 EOF
@@ -40,6 +45,11 @@ try:
     d = json.load(open(p))
     for k in ("github_owner", "github_repo", "github_branch"):
         d.pop(k, None)
+    d.setdefault("api_keys", {}).setdefault("tmdb", "")
+    d.setdefault("tmdb_enabled", True)
+    d.setdefault("sanitize_titles", True)
+    d.setdefault("double_ok_secondbar", True)
+    d.setdefault("poster_dir", "auto")
     json.dump(d, open(p, "w"), indent=2, ensure_ascii=False)
 except Exception:
     pass
@@ -47,7 +57,7 @@ except Exception:
 fi
 if [ ! -f /etc/enigma2/epgtranslator_keys.txt ]; then
 cat << 'EOF' > /etc/enigma2/epgtranslator_keys.txt
-# Epg translator ai mizouh1984 - AI API Keys File
+# Epg translator ai mizouh1984 - AI & TMDB API Keys File
 # Optional: The plugin works WITHOUT keys using Free Auto Mode too!
 # Paste your key(s) after '=' and save:
 gemini=
@@ -56,7 +66,10 @@ openai=
 deepseek=
 openrouter=
 custom=
+tmdb=
 EOF
+else
+grep -q '^tmdb=' /etc/enigma2/epgtranslator_keys.txt 2>/dev/null || echo 'tmdb=' >> /etc/enigma2/epgtranslator_keys.txt
 fi
-echo "Epg translator ai mizouh1984 v1.0.9 installed successfully!"
+echo "Epg translator ai mizouh1984 v1.1.6 installed successfully!"
 exit 0
