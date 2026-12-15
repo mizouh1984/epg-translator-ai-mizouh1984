@@ -61,25 +61,117 @@ if os.path.exists(KEYMAP_FILE):
 _AUTO_SERVICE = None
 
 
+_SETTINGS_CACHE = {"ts": 0.0, "data": {}}
+
+
+def _read_enigma2_settings_map():
+    now = time.time()
+    if (now - _SETTINGS_CACHE.get("ts", 0.0)) < 5.0 and _SETTINGS_CACHE.get("data"):
+        return _SETTINGS_CACHE["data"]
+    data = {}
+    settings_path = "/etc/enigma2/settings"
+    try:
+        if os.path.exists(settings_path):
+            with open(settings_path, "r") as fp:
+                for raw in fp:
+                    line = raw.strip()
+                    if not line or "=" not in line or line.startswith("#"):
+                        continue
+                    k, v = line.split("=", 1)
+                    data[k.strip()] = v.strip()
+    except Exception:
+        pass
+    _SETTINGS_CACHE["ts"] = now
+    _SETTINGS_CACHE["data"] = data
+    return data
+
+
+def _safe_config_get(section, attr_name, default=None):
+    if section is None or not attr_name:
+        return default
+    # Check ConfigSubsection.content.items first to avoid __getattr__ raising AttributeError/KeyError on OpenATV
+    try:
+        content = getattr(section, "content", None)
+        items = getattr(content, "items", None) if content is not None else None
+        if isinstance(items, dict):
+            if attr_name in items:
+                return items[attr_name]
+            return default
+    except Exception:
+        pass
+    try:
+        return getattr(section, attr_name)
+    except Exception:
+        return default
+
+
+def _safe_config_value(cfg_obj, default=None):
+    if cfg_obj is None:
+        return default
+    try:
+        return getattr(cfg_obj, "value")
+    except Exception:
+        return default
+
+
 def _get_enigma_okbutton_mode():
     try:
-        from Components.config import config
-        usage = getattr(config, "usage", None)
-        if usage is None:
-            return "infobar"
-        ok_cfg = getattr(usage, "okbutton_mode", None)
-        if ok_cfg is None:
-            return "infobar"
-        return str(getattr(ok_cfg, "value", "infobar") or "infobar").strip().lower()
+        settings_map = _read_enigma2_settings_map()
+        try:
+            from Components.config import config
+        except Exception:
+            config = None
+
+        usage = _safe_config_get(config, "usage", None) if config is not None else None
+        misc = _safe_config_get(config, "misc", None) if config is not None else None
+
+        # 1) OpenPLi: config.usage.okbutton_mode
+        ok_cfg = _safe_config_get(usage, "okbutton_mode", None)
+        if ok_cfg is not None:
+            val = _safe_config_value(ok_cfg, "")
+            norm = str(val or "").strip().lower()
+            if norm:
+                return norm
+        if "config.usage.okbutton_mode" in settings_map:
+            norm = str(settings_map.get("config.usage.okbutton_mode") or "").strip().lower()
+            if norm:
+                return norm
+
+        # 2) OpenATV 7.x / OE-Alliance: config.usage.ok_is_channelselection (boolean)
+        ok_cs_cfg = _safe_config_get(usage, "ok_is_channelselection", None)
+        if ok_cs_cfg is not None:
+            val = _safe_config_value(ok_cs_cfg, False)
+            if val is True or str(val).strip().lower() in ("true", "1", "yes", "on"):
+                return "servicelist"
+        cs_raw = str(settings_map.get("config.usage.ok_is_channelselection") or "").strip().lower()
+        if cs_raw in ("true", "1", "yes", "on"):
+            return "servicelist"
+
+        # 3) OpenATV ButtonSetup / Hotkey assignment for OK button
+        for sub_name, settings_key in (
+            ("ButtonSetup", "config.misc.ButtonSetup.ok"),
+            ("hotkey", "config.misc.hotkey.ok"),
+        ):
+            sub_cfg = _safe_config_get(misc, sub_name, None)
+            btn_ok = _safe_config_get(sub_cfg, "ok", None)
+            raw_btn = ""
+            if btn_ok is not None:
+                raw_btn = str(_safe_config_value(btn_ok, "") or "").strip().lower()
+            if not raw_btn and settings_key in settings_map:
+                raw_btn = str(settings_map.get(settings_key) or "").strip().lower()
+            if raw_btn and any(tok in raw_btn for tok in ("servicelist", "channel", "bouquet", "openservice")):
+                return "servicelist"
+
+        return "infobar"
     except Exception:
         return "infobar"
 
 
 def _is_ok_channel_list_mode():
     val = _get_enigma_okbutton_mode()
-    if val in ("0", "infobar", "showinfobar", "standard", ""):
+    if val in ("0", "false", "no", "off", "infobar", "showinfobar", "standard", ""):
         return False
-    if val in ("1", "2") or "service" in val or "channel" in val or "list" in val or "bouquet" in val:
+    if val in ("1", "2", "true", "yes", "on") or "service" in val or "channel" in val or "list" in val or "bouquet" in val:
         return True
     return False
 
@@ -907,66 +999,129 @@ class EpgAutoTranslatorService(object):
                     self.hook_timer.start(2500, True)
                 return
 
-            service = self
-            orig_toggle = getattr(inst, "toggleShow", None)
-            if orig_toggle is not None and not getattr(inst, "_epg_double_ok_patched", False):
-                def wrapped_toggleShow(*args, **kwargs):
-                    cfg = load_config()
-                    t_mode = str(cfg.get("trigger_mode", "auto") or "auto").strip().lower()
-                    # OpenATV 7.6+ / OE-Alliance safety: never intercept short OK when okbutton_mode is Channel List
-                    if t_mode in ("ok_long", "infobar_sync") or (t_mode == "auto" and _is_ok_channel_list_mode()):
-                        return orig_toggle(*args, **kwargs)
-                    if not bool(cfg.get("double_ok_secondbar", True)):
-                        return orig_toggle(*args, **kwargs)
-                    if service.second_bar is not None and getattr(service.second_bar, "shown", False):
-                        service.second_bar.hideSecondBar()
-                        return
-                    now = time.time()
-                    if (now - service._last_ok_ts) <= 3.0:
-                        service._last_ok_ts = 0.0
-                        service.showSecondInfoBarNow()
-                        return
-                    service._last_ok_ts = now
-                    return orig_toggle(*args, **kwargs)
+            self.refresh_hooks()
+            self._hook_installed = True
+        except Exception:
+            if self._hook_retries < 20:
+                self._hook_retries += 1
+                self.hook_timer.start(3500, True)
 
-                inst._epg_double_ok_patched = True
-                inst.toggleShow = wrapped_toggleShow
-                try:
-                    for key in list(inst.keys()):
-                        comp = inst[key]
-                        if hasattr(comp, "actions") and isinstance(comp.actions, dict):
-                            if "toggleShow" in comp.actions:
+    def refresh_hooks(self):
+        try:
+            from Screens.InfoBar import InfoBar
+            inst = getattr(InfoBar, "instance", None)
+            if inst is None:
+                return
+
+            service = self
+            cfg = load_config()
+            t_mode = str(cfg.get("trigger_mode", "auto") or "auto").strip().lower()
+            double_ok_enabled = bool(cfg.get("double_ok_secondbar", True))
+            channel_list_active = _is_ok_channel_list_mode()
+            intercept_short_ok = double_ok_enabled and (
+                t_mode == "double_ok" or (t_mode == "auto" and not channel_list_active)
+            )
+            long_ok_active = double_ok_enabled and (t_mode != "infobar_sync")
+
+            if not hasattr(inst, "_epg_orig_toggle"):
+                inst._epg_orig_toggle = getattr(inst, "toggleShow", None)
+            if not hasattr(inst, "_epg_orig_comp_actions"):
+                inst._epg_orig_comp_actions = {}
+
+            orig_toggle = getattr(inst, "_epg_orig_toggle", None)
+
+            # Capture original component actions once before any patch
+            try:
+                for key in list(inst.keys()):
+                    comp = inst[key]
+                    if hasattr(comp, "actions") and isinstance(comp.actions, dict):
+                        skey = str(key)
+                        if "toggleShow" in comp.actions and (skey, "toggleShow") not in inst._epg_orig_comp_actions:
+                            inst._epg_orig_comp_actions[(skey, "toggleShow")] = (comp, comp.actions["toggleShow"])
+                        if "showSecondInfoBar" in comp.actions and (skey, "showSecondInfoBar") not in inst._epg_orig_comp_actions:
+                            inst._epg_orig_comp_actions[(skey, "showSecondInfoBar")] = (comp, comp.actions["showSecondInfoBar"])
+            except Exception:
+                pass
+
+            if intercept_short_ok:
+                if orig_toggle is not None and not getattr(inst, "_epg_double_ok_patched", False):
+                    def wrapped_toggleShow(*args, **kwargs):
+                        cur_cfg = load_config()
+                        cur_mode = str(cur_cfg.get("trigger_mode", "auto") or "auto").strip().lower()
+                        # OpenATV 7.6+ / OE-Alliance safety: never intercept short OK when Channel List is active
+                        if cur_mode in ("ok_long", "infobar_sync") or (cur_mode == "auto" and _is_ok_channel_list_mode()):
+                            return orig_toggle(*args, **kwargs)
+                        if not bool(cur_cfg.get("double_ok_secondbar", True)):
+                            return orig_toggle(*args, **kwargs)
+                        if service.second_bar is not None and getattr(service.second_bar, "shown", False):
+                            service.second_bar.hideSecondBar()
+                            return
+                        now = time.time()
+                        if (now - service._last_ok_ts) <= 3.0:
+                            service._last_ok_ts = 0.0
+                            service.showSecondInfoBarNow()
+                            return
+                        service._last_ok_ts = now
+                        return orig_toggle(*args, **kwargs)
+
+                    inst._epg_double_ok_patched = True
+                    inst.toggleShow = wrapped_toggleShow
+                    try:
+                        for (skey, act_name), (comp, orig_fn) in list(inst._epg_orig_comp_actions.items()):
+                            if not (hasattr(comp, "actions") and isinstance(comp.actions, dict)):
+                                continue
+                            if act_name == "toggleShow":
                                 comp.actions["toggleShow"] = wrapped_toggleShow
-                            if "showSecondInfoBar" in comp.actions:
-                                orig_sb = comp.actions["showSecondInfoBar"]
-                                def wrapped_sb(*a, **kw):
-                                    cfg = load_config()
-                                    t_mode = str(cfg.get("trigger_mode", "auto") or "auto").strip().lower()
-                                    if bool(cfg.get("double_ok_secondbar", True)) and t_mode != "infobar_sync":
-                                        service.showSecondInfoBarNow()
-                                        return
-                                    return orig_sb(*a, **kw)
-                                comp.actions["showSecondInfoBar"] = wrapped_sb
-                except Exception:
-                    pass
+                            elif act_name == "showSecondInfoBar":
+                                def make_sb_wrapper(fn_orig):
+                                    def wrapped_sb(*a, **kw):
+                                        cur_cfg = load_config()
+                                        cur_mode = str(cur_cfg.get("trigger_mode", "auto") or "auto").strip().lower()
+                                        if bool(cur_cfg.get("double_ok_secondbar", True)) and cur_mode != "infobar_sync" and not (cur_mode == "auto" and _is_ok_channel_list_mode()):
+                                            service.showSecondInfoBarNow()
+                                            return
+                                        return fn_orig(*a, **kw)
+                                    return wrapped_sb
+                                comp.actions["showSecondInfoBar"] = make_sb_wrapper(orig_fn)
+                    except Exception:
+                        pass
+            else:
+                # OpenATV safe mode / ok_long / infobar_sync: leave toggleShow untouched, or restore originals if patched earlier
+                if getattr(inst, "_epg_double_ok_patched", False):
+                    if orig_toggle is not None:
+                        inst.toggleShow = orig_toggle
+                    try:
+                        for (_skey, act_name), (comp, orig_fn) in list(inst._epg_orig_comp_actions.items()):
+                            if hasattr(comp, "actions") and isinstance(comp.actions, dict) and act_name in comp.actions:
+                                comp.actions[act_name] = orig_fn
+                    except Exception:
+                        pass
+                    inst._epg_double_ok_patched = False
 
             # Attach non-conflicting OK Long listener (flags="l") so Channel List on short OK stays untouched
-            if not getattr(inst, "_epg_long_ok_attached", False):
-                try:
-                    existing_keys = list(inst.keys()) if hasattr(inst, "keys") else []
-                    if "EpgTranslatorLongOkActions" not in existing_keys:
-                        act_map = ActionMap(["EpgTranslatorLongOkActions"], {
-                            "openPosterOverlayLong": service._on_ok_long,
-                        }, -5)
-                        inst["EpgTranslatorLongOkActions"] = act_map
-                        if not getattr(act_map, "bound", False) and hasattr(act_map, "execBegin"):
-                            try:
-                                act_map.execBegin()
-                            except Exception:
-                                pass
+            try:
+                existing_keys = list(inst.keys()) if hasattr(inst, "keys") else []
+                if long_ok_active and "EpgTranslatorLongOkActions" not in existing_keys:
+                    act_map = ActionMap(["EpgTranslatorLongOkActions"], {
+                        "openPosterOverlayLong": service._on_ok_long,
+                    }, -5)
+                    inst["EpgTranslatorLongOkActions"] = act_map
+                    if not getattr(act_map, "bound", False) and hasattr(act_map, "execBegin"):
+                        try:
+                            act_map.execBegin()
+                        except Exception:
+                            pass
                     inst._epg_long_ok_attached = True
-                except Exception:
-                    pass
+                elif "EpgTranslatorLongOkActions" in existing_keys:
+                    act_map = inst["EpgTranslatorLongOkActions"]
+                    if hasattr(act_map, "setEnabled"):
+                        try:
+                            act_map.setEnabled(bool(long_ok_active))
+                        except Exception:
+                            pass
+                    inst._epg_long_ok_attached = bool(long_ok_active)
+            except Exception:
+                pass
 
             # Attach InfoBar.onShow sync so Mini-Bar appears smoothly alongside Native InfoBar when opened
             if not getattr(inst, "_epg_infobar_sync_patched", False):
@@ -977,12 +1132,8 @@ class EpgAutoTranslatorService(object):
                     inst._epg_infobar_sync_patched = True
                 except Exception:
                     pass
-
-            self._hook_installed = True
         except Exception:
-            if self._hook_retries < 20:
-                self._hook_retries += 1
-                self.hook_timer.start(3500, True)
+            pass
 
     def _on_nav_event(self, event):
         try:
@@ -1726,6 +1877,11 @@ class EpgTranslatorMain(Screen):
     def _onSetupClosed(self, saved):
         self._refreshLabels()
         if saved:
+            if _AUTO_SERVICE is not None:
+                try:
+                    _AUTO_SERVICE.refresh_hooks()
+                except Exception:
+                    pass
             self.startTranslation()
 
     def _checkUpdateSilentlyOnOpen(self):

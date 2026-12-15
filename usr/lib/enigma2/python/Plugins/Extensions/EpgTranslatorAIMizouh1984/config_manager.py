@@ -45,7 +45,7 @@ DEFAULT_CONFIG = {
     "sync_with_infobar": True,
     "poster_dir": "auto",
     "ota_version_url": "",
-    "installed_version": "1.1.7"
+    "installed_version": "1.1.8"
 }
 
 def _load_keys_txt(cfg):

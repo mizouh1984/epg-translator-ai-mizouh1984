@@ -79,5 +79,5 @@ EOF
 else
 grep -q '^tmdb=' /etc/enigma2/epgtranslator_keys.txt 2>/dev/null || echo 'tmdb=' >> /etc/enigma2/epgtranslator_keys.txt
 fi
-echo "Epg translator ai mizouh1984 v1.1.7 installed successfully!"
+echo "Epg translator ai mizouh1984 v1.1.8 installed successfully!"
 exit 0

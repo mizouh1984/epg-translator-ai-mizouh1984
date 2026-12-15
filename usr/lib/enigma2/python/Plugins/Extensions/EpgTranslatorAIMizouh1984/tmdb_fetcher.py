@@ -268,7 +268,7 @@ def _ssl_context():
 
 def _http_get_json(url, timeout=8):
     req = urllib_request.Request(url, headers={
-        "User-Agent": "Mozilla/5.0 EpgTranslatorAIMizouh1984/1.1.7",
+        "User-Agent": "Mozilla/5.0 EpgTranslatorAIMizouh1984/1.1.8",
         "Accept": "application/json",
     })
     ctx = _ssl_context()
@@ -292,7 +292,7 @@ def download_poster(poster_url, english_title, clean_title, cfg=None):
         if os.path.exists(dest_png) and os.path.getsize(dest_png) > 1024:
             return dest_png
         req = urllib_request.Request(poster_url, headers={
-            "User-Agent": "Mozilla/5.0 EpgTranslatorAIMizouh1984/1.1.7"
+            "User-Agent": "Mozilla/5.0 EpgTranslatorAIMizouh1984/1.1.8"
         })
         ctx = _ssl_context()
         resp = urllib_request.urlopen(req, timeout=12, context=ctx) if ctx is not None else urllib_request.urlopen(req, timeout=12)
