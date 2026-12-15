@@ -50,7 +50,85 @@ if loadSkin is not None and os.path.exists(SKIN_FILE):
     except Exception:
         pass
 
+KEYMAP_FILE = os.path.join(PLUGIN_DIR, "keymap.xml")
+if os.path.exists(KEYMAP_FILE):
+    try:
+        import keymapparser
+        keymapparser.readKeymap(KEYMAP_FILE)
+    except Exception:
+        pass
+
 _AUTO_SERVICE = None
+
+
+def _get_enigma_okbutton_mode():
+    try:
+        from Components.config import config
+        usage = getattr(config, "usage", None)
+        if usage is None:
+            return "infobar"
+        ok_cfg = getattr(usage, "okbutton_mode", None)
+        if ok_cfg is None:
+            return "infobar"
+        return str(getattr(ok_cfg, "value", "infobar") or "infobar").strip().lower()
+    except Exception:
+        return "infobar"
+
+
+def _is_ok_channel_list_mode():
+    val = _get_enigma_okbutton_mode()
+    if val in ("0", "infobar", "showinfobar", "standard", ""):
+        return False
+    if val in ("1", "2") or "service" in val or "channel" in val or "list" in val or "bouquet" in val:
+        return True
+    return False
+
+
+def _get_native_infobar_inst():
+    try:
+        from Screens.InfoBar import InfoBar
+        return getattr(InfoBar, "instance", None)
+    except Exception:
+        return None
+
+
+def _hide_native_infobar_for_overlay(cfg):
+    if not bool((cfg or {}).get("auto_hide_infobar", True)):
+        return False
+    inst = _get_native_infobar_inst()
+    if inst is None:
+        return False
+    was_shown = False
+    try:
+        if getattr(inst, "shown", False):
+            was_shown = True
+            inst.hide()
+    except Exception:
+        pass
+    try:
+        sib = getattr(inst, "secondInfoBarScreen", None)
+        if sib is not None and getattr(sib, "shown", False):
+            sib.hide()
+    except Exception:
+        pass
+    return was_shown
+
+
+def _restore_native_infobar_after_overlay(was_shown, cfg, service_ref=None):
+    if not was_shown or not bool((cfg or {}).get("auto_hide_infobar", True)):
+        return
+    inst = _get_native_infobar_inst()
+    if inst is None:
+        return
+    if service_ref is not None:
+        service_ref._suppress_infobar_sync = True
+    try:
+        inst.show()
+    except Exception:
+        pass
+    finally:
+        if service_ref is not None:
+            service_ref._suppress_infobar_sync = False
 
 
 def _format_text(cfg, text, force_rtl=None):
@@ -247,7 +325,10 @@ def _compact_overlay_body(text, max_chars=340, max_lines=6):
 
 
 def _load_poster_to_widget(screen_obj, widget_name, poster_file, width=248, height=372):
-    widget = screen_obj[widget_name] if widget_name in screen_obj else None
+    try:
+        widget = screen_obj[widget_name]
+    except Exception:
+        widget = None
     if widget is None:
         return
     if getattr(widget, "instance", None) is not None:
@@ -627,6 +708,7 @@ class EpgTranslatorSecondInfoBar(Screen):
     def __init__(self, session, service_ref=None):
         Screen.__init__(self, session)
         self._service = service_ref
+        self._hid_native_infobar = False
         self["sb_engine"] = Label("")
         self["sb_channel"] = Label("")
         self["sb_now_poster"] = Pixmap()
@@ -645,9 +727,9 @@ class EpgTranslatorSecondInfoBar(Screen):
 
         self.hide_timer = eTimer()
         try:
-            self.hide_conn = self.hide_timer.timeout.connect(self.hideSecondBar)
+            self.hide_conn = self.hide_timer.timeout.connect(self._onAutoTimeout)
         except Exception:
-            self.hide_timer.callback.append(self.hideSecondBar)
+            self.hide_timer.callback.append(self._onAutoTimeout)
 
         self["actions"] = ActionMap(["OkCancelActions", "ColorActions", "NumberActions", "EPGSelectActions"], {
             "ok": self.hideSecondBar,
@@ -657,16 +739,23 @@ class EpgTranslatorSecondInfoBar(Screen):
             "info": self._switchToMiniBar,
         }, -2)
 
+    def _onAutoTimeout(self):
+        self.hideSecondBar(restore_infobar=False)
+
     def _switchToMiniBar(self):
-        self.hideSecondBar()
+        self.hideSecondBar(restore_infobar=False)
         if self._service is not None:
             self._service.toggleBannerNow()
 
     def showEvents(self, cfg, channel, time_str, res_now, next_ev=None, res_next=None, third_ev=None, res_third=None, duration_sec=18):
+        if not self._hid_native_infobar:
+            self._hid_native_infobar = _hide_native_infobar_for_overlay(cfg)
         ui_lang = cfg.get("ui_lang", "ar")
         lang_name = get_language_name(cfg.get("target_lang", "ar"))
         engine = res_now.get("engine", "Auto")
-        self["sb_engine"].setText("%s -> %s  [2x OK]" % (engine, lang_name))
+        t_mode = str(cfg.get("trigger_mode", "auto") or "auto").strip().lower()
+        trig_tag = "[OK Long]" if (t_mode == "ok_long" or (t_mode == "auto" and _is_ok_channel_list_mode())) else "[2x OK]"
+        self["sb_engine"].setText("%s -> %s  %s" % (engine, lang_name, trig_tag))
         ch_line = "%s  (%s)" % (channel, time_str) if time_str else channel
         self["sb_channel"].setText(_format_text(cfg, ch_line))
 
@@ -725,12 +814,18 @@ class EpgTranslatorSecondInfoBar(Screen):
         if duration_sec > 0:
             self.hide_timer.start(int(duration_sec) * 1000, True)
 
-    def hideSecondBar(self):
+    def hideSecondBar(self, restore_infobar=True):
         self.hide_timer.stop()
         try:
             self.hide()
         except Exception:
             pass
+        if restore_infobar and self._hid_native_infobar:
+            was_shown = self._hid_native_infobar
+            self._hid_native_infobar = False
+            _restore_native_infobar_after_overlay(was_shown, load_config(), service_ref=self._service)
+        elif not restore_infobar:
+            self._hid_native_infobar = False
 
 
 class EpgAutoTranslatorService(object):
@@ -746,6 +841,7 @@ class EpgAutoTranslatorService(object):
         self._hook_installed = False
         self._hook_retries = 0
         self._overlay_req_id = 0
+        self._suppress_infobar_sync = False
         self._ui_lock = threading.Lock()
         self._ui_queue = []
 
@@ -774,6 +870,31 @@ class EpgAutoTranslatorService(object):
         except Exception:
             pass
 
+    def _on_ok_long(self):
+        cfg = load_config()
+        if not bool(cfg.get("double_ok_secondbar", True)):
+            return
+        t_mode = str(cfg.get("trigger_mode", "auto") or "auto").strip().lower()
+        if t_mode == "infobar_sync":
+            return
+        self.showSecondInfoBarNow()
+
+    def _on_native_infobar_show(self):
+        if self._suppress_infobar_sync:
+            return
+        if self.second_bar is not None and getattr(self.second_bar, "shown", False):
+            return
+        if not self._can_show_banner():
+            return
+        cfg = load_config()
+        if not bool(cfg.get("sync_with_infobar", True)):
+            return
+        if int(cfg.get("auto_banner_seconds", 8) or 0) <= 0:
+            return
+        if self.banner is not None and getattr(self.banner, "shown", False):
+            return
+        self._on_zap_settled(force_show=True)
+
     def _install_double_ok_hook(self):
         if self._hook_installed:
             return
@@ -788,58 +909,75 @@ class EpgAutoTranslatorService(object):
 
             service = self
             orig_toggle = getattr(inst, "toggleShow", None)
-            if orig_toggle is None or getattr(inst, "_epg_double_ok_patched", False):
-                self._hook_installed = True
-                return
-
-            def _hide_native_infobars():
-                try:
-                    if getattr(inst, "shown", False):
-                        inst.hide()
-                except Exception:
-                    pass
-                try:
-                    sib = getattr(inst, "secondInfoBarScreen", None)
-                    if sib is not None and getattr(sib, "shown", False):
-                        sib.hide()
-                except Exception:
-                    pass
-
-            def wrapped_toggleShow(*args, **kwargs):
-                cfg = load_config()
-                if not bool(cfg.get("double_ok_secondbar", True)):
+            if orig_toggle is not None and not getattr(inst, "_epg_double_ok_patched", False):
+                def wrapped_toggleShow(*args, **kwargs):
+                    cfg = load_config()
+                    t_mode = str(cfg.get("trigger_mode", "auto") or "auto").strip().lower()
+                    # OpenATV 7.6+ / OE-Alliance safety: never intercept short OK when okbutton_mode is Channel List
+                    if t_mode in ("ok_long", "infobar_sync") or (t_mode == "auto" and _is_ok_channel_list_mode()):
+                        return orig_toggle(*args, **kwargs)
+                    if not bool(cfg.get("double_ok_secondbar", True)):
+                        return orig_toggle(*args, **kwargs)
+                    if service.second_bar is not None and getattr(service.second_bar, "shown", False):
+                        service.second_bar.hideSecondBar()
+                        return
+                    now = time.time()
+                    if (now - service._last_ok_ts) <= 3.0:
+                        service._last_ok_ts = 0.0
+                        service.showSecondInfoBarNow()
+                        return
+                    service._last_ok_ts = now
                     return orig_toggle(*args, **kwargs)
-                if service.second_bar is not None and getattr(service.second_bar, "shown", False):
-                    service.second_bar.hideSecondBar()
-                    return
-                now = time.time()
-                if (now - service._last_ok_ts) <= 3.0:
-                    service._last_ok_ts = 0.0
-                    _hide_native_infobars()
-                    service.showSecondInfoBarNow()
-                    return
-                service._last_ok_ts = now
-                return orig_toggle(*args, **kwargs)
 
-            inst._epg_double_ok_patched = True
-            inst.toggleShow = wrapped_toggleShow
-            try:
-                for key in list(inst.keys()):
-                    comp = inst[key]
-                    if hasattr(comp, "actions") and isinstance(comp.actions, dict):
-                        if "toggleShow" in comp.actions:
-                            comp.actions["toggleShow"] = wrapped_toggleShow
-                        if "showSecondInfoBar" in comp.actions:
-                            orig_sb = comp.actions["showSecondInfoBar"]
-                            def wrapped_sb(*a, **kw):
-                                if bool(load_config().get("double_ok_secondbar", True)):
-                                    _hide_native_infobars()
-                                    service.showSecondInfoBarNow()
-                                    return
-                                return orig_sb(*a, **kw)
-                            comp.actions["showSecondInfoBar"] = wrapped_sb
-            except Exception:
-                pass
+                inst._epg_double_ok_patched = True
+                inst.toggleShow = wrapped_toggleShow
+                try:
+                    for key in list(inst.keys()):
+                        comp = inst[key]
+                        if hasattr(comp, "actions") and isinstance(comp.actions, dict):
+                            if "toggleShow" in comp.actions:
+                                comp.actions["toggleShow"] = wrapped_toggleShow
+                            if "showSecondInfoBar" in comp.actions:
+                                orig_sb = comp.actions["showSecondInfoBar"]
+                                def wrapped_sb(*a, **kw):
+                                    cfg = load_config()
+                                    t_mode = str(cfg.get("trigger_mode", "auto") or "auto").strip().lower()
+                                    if bool(cfg.get("double_ok_secondbar", True)) and t_mode != "infobar_sync":
+                                        service.showSecondInfoBarNow()
+                                        return
+                                    return orig_sb(*a, **kw)
+                                comp.actions["showSecondInfoBar"] = wrapped_sb
+                except Exception:
+                    pass
+
+            # Attach non-conflicting OK Long listener (flags="l") so Channel List on short OK stays untouched
+            if not getattr(inst, "_epg_long_ok_attached", False):
+                try:
+                    existing_keys = list(inst.keys()) if hasattr(inst, "keys") else []
+                    if "EpgTranslatorLongOkActions" not in existing_keys:
+                        act_map = ActionMap(["EpgTranslatorLongOkActions"], {
+                            "openPosterOverlayLong": service._on_ok_long,
+                        }, -5)
+                        inst["EpgTranslatorLongOkActions"] = act_map
+                        if not getattr(act_map, "bound", False) and hasattr(act_map, "execBegin"):
+                            try:
+                                act_map.execBegin()
+                            except Exception:
+                                pass
+                    inst._epg_long_ok_attached = True
+                except Exception:
+                    pass
+
+            # Attach InfoBar.onShow sync so Mini-Bar appears smoothly alongside Native InfoBar when opened
+            if not getattr(inst, "_epg_infobar_sync_patched", False):
+                try:
+                    if hasattr(inst, "onShow") and isinstance(inst.onShow, list):
+                        if service._on_native_infobar_show not in inst.onShow:
+                            inst.onShow.append(service._on_native_infobar_show)
+                    inst._epg_infobar_sync_patched = True
+                except Exception:
+                    pass
+
             self._hook_installed = True
         except Exception:
             if self._hook_retries < 20:
@@ -852,7 +990,7 @@ class EpgAutoTranslatorService(object):
                 if self.banner is not None:
                     self.banner.hideBanner()
                 if self.second_bar is not None:
-                    self.second_bar.hideSecondBar()
+                    self.second_bar.hideSecondBar(restore_infobar=False)
                 cfg = load_config()
                 delay_ms = max(1, min(10, int(cfg.get("zap_delay_seconds", 2) or 2))) * 1000
                 self.zap_timer.stop()
@@ -952,9 +1090,9 @@ class EpgAutoTranslatorService(object):
                     if self._inflight_events.get(sig) is ev_wait:
                         self._inflight_events.pop(sig, None)
 
-    def _on_zap_settled(self):
+    def _on_zap_settled(self, force_show=False):
         cfg = load_config()
-        if not cfg.get("auto_translate_on_zap", True):
+        if not force_show and not cfg.get("auto_translate_on_zap", True):
             return
         batch_limit = max(5, min(10, int(cfg.get("batch_size", 8) or 8)))
         ev_pack = _read_upcoming_epg(self.session, max_events=batch_limit)
@@ -966,9 +1104,25 @@ class EpgAutoTranslatorService(object):
         ):
             return
         sig = self._make_sig(cfg, ev_pack)
-        if sig == self.last_event_sig and sig in self._last_batch_cache:
+        if not force_show and sig == self.last_event_sig and sig in self._last_batch_cache:
             return
         self.last_event_sig = sig
+        cached_hit = self._last_batch_cache.get(sig)
+        if force_show and cached_hit:
+            results = cached_hit[1]
+            res_now = results[0]
+            res_next = results[1] if len(results) > 1 else None
+            res_third = results[2] if len(results) > 2 else None
+            ev_next = events[1] if len(events) > 1 else None
+            duration = int(cfg.get("auto_banner_seconds", 8) or 0)
+            if duration > 0 and self._can_show_banner():
+                banner = self._ensure_banner()
+                if banner is not None:
+                    banner.showTranslated(
+                        cfg, ev_pack.get("channel", ""), ev_pack.get("time", ""),
+                        res_now, next_ev=ev_next, next_res=res_next, third_res=res_third, duration_sec=duration
+                    )
+            return
 
         def worker():
             try:
@@ -1066,7 +1220,7 @@ class EpgAutoTranslatorService(object):
                     )
             else:
                 if self.second_bar is not None:
-                    self.second_bar.hideSecondBar()
+                    self.second_bar.hideSecondBar(restore_infobar=False)
                 banner = self._ensure_banner()
                 if banner is not None:
                     banner.showTranslated(
@@ -1183,6 +1337,13 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
             ("/tmp/poster", "/tmp/poster"),
         ]
 
+        trigger_choices = [
+            ("auto", "Auto (OpenATV OK-Mode Safe / OK Long + 2xOK)"),
+            ("ok_long", "OK Long + 0/INFO (Keep Short OK Untouched)"),
+            ("infobar_sync", "Auto with Native InfoBar + 0/INFO Only"),
+            ("double_ok", "Legacy 2x OK + OK Long"),
+        ]
+
         self.cfg_provider = ConfigSelection(default=self.cfg.get("provider", "gemini"), choices=provider_choices)
         self.cfg_model = ConfigText(default=str(self.cfg.get("model", "gemini-2.5-flash")), fixed_size=False)
         cur_key = self.cfg.get("api_keys", {}).get(self.cfg.get("provider", "gemini"), "")
@@ -1190,6 +1351,12 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         self.cfg_tmdb_enabled = ConfigYesNo(default=bool(self.cfg.get("tmdb_enabled", True)))
         self.cfg_sanitize_titles = ConfigYesNo(default=bool(self.cfg.get("sanitize_titles", True)))
         self.cfg_double_ok = ConfigYesNo(default=bool(self.cfg.get("double_ok_secondbar", True)))
+        cur_tmode = str(self.cfg.get("trigger_mode", "auto") or "auto").strip().lower()
+        if cur_tmode not in ("auto", "ok_long", "infobar_sync", "double_ok"):
+            cur_tmode = "auto"
+        self.cfg_trigger_mode = ConfigSelection(default=cur_tmode, choices=trigger_choices)
+        self.cfg_auto_hide_infobar = ConfigYesNo(default=bool(self.cfg.get("auto_hide_infobar", True)))
+        self.cfg_sync_infobar = ConfigYesNo(default=bool(self.cfg.get("sync_with_infobar", True)))
         self.cfg_tmdb_key = ConfigText(default=str(self.cfg.get("api_keys", {}).get("tmdb", "")), fixed_size=False)
         cur_pdir = str(self.cfg.get("poster_dir", "auto") or "auto")
         if cur_pdir not in ("auto", "/media/hdd/poster", "/media/usb/poster", "/tmp/poster"):
@@ -1219,6 +1386,9 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
 
         self.list = [
             getConfigListEntry(self._fmt(t(self.ui_lang, "auto_zap")), self.cfg_auto_zap),
+            getConfigListEntry(self._fmt(t(self.ui_lang, "trigger_mode")), self.cfg_trigger_mode),
+            getConfigListEntry(self._fmt(t(self.ui_lang, "auto_hide_infobar")), self.cfg_auto_hide_infobar),
+            getConfigListEntry(self._fmt(t(self.ui_lang, "sync_with_infobar")), self.cfg_sync_infobar),
             getConfigListEntry(self._fmt(t(self.ui_lang, "double_ok_bar")), self.cfg_double_ok),
             getConfigListEntry(self._fmt(t(self.ui_lang, "zap_delay")), self.cfg_zap_delay),
             getConfigListEntry(self._fmt(t(self.ui_lang, "banner_sec")), self.cfg_banner_sec),
@@ -1263,6 +1433,9 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         self.cfg["tmdb_enabled"] = bool(self.cfg_tmdb_enabled.value)
         self.cfg["sanitize_titles"] = bool(self.cfg_sanitize_titles.value)
         self.cfg["double_ok_secondbar"] = bool(self.cfg_double_ok.value)
+        self.cfg["trigger_mode"] = self.cfg_trigger_mode.value
+        self.cfg["auto_hide_infobar"] = bool(self.cfg_auto_hide_infobar.value)
+        self.cfg["sync_with_infobar"] = bool(self.cfg_sync_infobar.value)
         self.cfg["poster_dir"] = self.cfg_poster_dir.value
         self.cfg["fallback_free_no_key"] = bool(self.cfg_free_fallback.value)
         self.cfg["auto_translate_on_zap"] = bool(self.cfg_auto_zap.value)
@@ -1375,10 +1548,11 @@ class EpgTranslatorMain(Screen):
             self.ui_timer.callback.append(self._apply_pending_ui)
         self._ui_lock = threading.Lock()
         self._ui_queue = []
+        self._hid_native_infobar = False
 
         self["actions"] = ActionMap(["OkCancelActions", "ColorActions", "NumberActions", "EPGSelectActions"], {
-            "cancel": self.close,
-            "red": self.close,
+            "cancel": self._closeWithRestore,
+            "red": self._closeWithRestore,
             "green": self.startTranslation,
             "ok": self.startTranslation,
             "yellow": self.checkOnlineUpdate,
@@ -1388,6 +1562,13 @@ class EpgTranslatorMain(Screen):
         }, -1)
 
         self.onLayoutFinish.append(self._initScreen)
+
+    def _closeWithRestore(self):
+        was_shown = self._hid_native_infobar
+        self._hid_native_infobar = False
+        self.close()
+        if was_shown:
+            _restore_native_infobar_after_overlay(True, self.cfg, service_ref=_AUTO_SERVICE)
 
     def _fmt(self, text, force_rtl=None):
         return _format_text(self.cfg, text, force_rtl=force_rtl)
@@ -1414,6 +1595,8 @@ class EpgTranslatorMain(Screen):
 
     def _initScreen(self):
         self._refreshLabels()
+        if not self._hid_native_infobar:
+            self._hid_native_infobar = _hide_native_infobar_for_overlay(self.cfg)
         self._loadCurrentChannelEpg()
         self.startTranslation()
 
@@ -1644,6 +1827,7 @@ class EpgTranslatorMain(Screen):
             self.session.open(TryQuitMainloop, 3)
 
     def showLiveBarAndClose(self):
+        self._hid_native_infobar = False
         self.close()
         toggleTranslationBar(self.session)
 

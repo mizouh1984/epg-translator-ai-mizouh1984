@@ -40,9 +40,12 @@ DEFAULT_CONFIG = {
     "tmdb_enabled": True,
     "sanitize_titles": True,
     "double_ok_secondbar": True,
+    "trigger_mode": "auto",
+    "auto_hide_infobar": True,
+    "sync_with_infobar": True,
     "poster_dir": "auto",
     "ota_version_url": "",
-    "installed_version": "1.1.6"
+    "installed_version": "1.1.7"
 }
 
 def _load_keys_txt(cfg):

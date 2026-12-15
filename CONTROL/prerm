@@ -1,4 +1,5 @@
 #!/bin/sh
 rm -rf /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/__pycache__
 rm -f /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/*.pyc
+rm -f /usr/lib/enigma2/python/Components/Converter/MizouPoster.pyc /usr/lib/enigma2/python/Components/Converter/MizouEpgTrans.pyc /usr/lib/enigma2/python/Components/Renderer/MizouPosterPixmap.pyc 2>/dev/null || true
 exit 0

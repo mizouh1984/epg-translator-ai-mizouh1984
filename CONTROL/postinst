@@ -1,7 +1,9 @@
 #!/bin/sh
 rm -rf /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/__pycache__
 rm -f /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/*.pyc
-chmod 755 /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/*.py
+chmod 755 /usr/lib/enigma2/python/Plugins/Extensions/EpgTranslatorAIMizouh1984/*.py 2>/dev/null || true
+chmod 644 /usr/lib/enigma2/python/Components/Converter/MizouPoster.py /usr/lib/enigma2/python/Components/Converter/MizouEpgTrans.py /usr/lib/enigma2/python/Components/Renderer/MizouPosterPixmap.py 2>/dev/null || true
+rm -f /usr/lib/enigma2/python/Components/Converter/MizouPoster.pyc /usr/lib/enigma2/python/Components/Converter/MizouEpgTrans.pyc /usr/lib/enigma2/python/Components/Renderer/MizouPosterPixmap.pyc 2>/dev/null || true
 if [ ! -f /etc/enigma2/epgtranslator_ai.json ]; then
 cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
 {
@@ -33,6 +35,9 @@ cat << 'EOF' > /etc/enigma2/epgtranslator_ai.json
   "tmdb_enabled": true,
   "sanitize_titles": true,
   "double_ok_secondbar": true,
+  "trigger_mode": "auto",
+  "auto_hide_infobar": true,
+  "sync_with_infobar": true,
   "poster_dir": "auto",
   "ota_version_url": ""
 }
@@ -49,6 +54,9 @@ try:
     d.setdefault("tmdb_enabled", True)
     d.setdefault("sanitize_titles", True)
     d.setdefault("double_ok_secondbar", True)
+    d.setdefault("trigger_mode", "auto")
+    d.setdefault("auto_hide_infobar", True)
+    d.setdefault("sync_with_infobar", True)
     d.setdefault("poster_dir", "auto")
     json.dump(d, open(p, "w"), indent=2, ensure_ascii=False)
 except Exception:
@@ -71,5 +79,5 @@ EOF
 else
 grep -q '^tmdb=' /etc/enigma2/epgtranslator_keys.txt 2>/dev/null || echo 'tmdb=' >> /etc/enigma2/epgtranslator_keys.txt
 fi
-echo "Epg translator ai mizouh1984 v1.1.6 installed successfully!"
+echo "Epg translator ai mizouh1984 v1.1.7 installed successfully!"
 exit 0

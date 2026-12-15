@@ -14,19 +14,39 @@
 - **تخزين مؤقت ذكي SQLite (epg_cache.db + MD5)**: يحفظ الترجمات ونتائج TMDB محلياً لعرض فوري (0ms) وتقليل استهلاك API بنسبة تتجاوز 80%.
 - **ترجمة مجمعة (Batch JSON)**: يترجم 5 إلى 10 برامج قادمة للقناة في طلب واحد.
 - **معالجة خلفية غير متزامنة**: كافة طلبات الشبكة في خيوط مستقلة لمنع تجمد الجهاز أو ظهور رمز التحميل الدوار.
-- **شريط التنقل التلقائي + الضغط مرتين على OK (2x OK SecondInfoBar)**:
+- **توافق كامل مع OpenATV 7.6 وزر OK (okbutton_mode) ومنع تضارب السكينات**:
+  - يقرأ البلوجن إعداد `config.usage.okbutton_mode` تلقائياً: إذا كان زر OK مخصصاً لفتح قائمة القنوات (Channel List) لا يتدخل البلوجن نهائياً في الضغطة القصيرة، ويمكنك فتح نافذة البوسترات عبر **الضغط المطول على OK (OK Long)** أو تزامن الشريط السفلي تلقائياً عند ظهور الإنفوبار (`InfoBar`).
+  - **إخفاء الإنفوبار الأصلي تلقائياً (`Auto-Hide Native InfoBar`)**: يخفي شريط السكين الأصلي بسلاسة عند فتح نافذة البوسترات ثم يعيده عند الإغلاق لتفادي أي تداخل بصري على الشاشة.
+- **شريط التنقل التلقائي + الضغط مرتين على OK / الضغط المطول (SecondInfoBar)**:
   - شريط الميني بار السفلي يعرض بوسترات الحدث الحالي والقادم (بوسترين وأكثر) مع العنوان والوصف المترجمين بخط متوسط واضح.
-  - عند الضغط مرتين على زر **OK** أثناء مشاهدة القناة تخرج نافذة المعلومات الكاملة مع بوسترات الحدث الحالي والقادم وتفاصيلها المترجمة بالعربية.
+  - عند الضغط المطول على OK (أو مرتين في وضع InfoBar) تخرج نافذة المعلومات الكاملة مع بوسترات الحدث الحالي والقادم وتفاصيلها المترجمة بالعربية.
+- **ملحقات السكين (Converter / Renderer) للدمج المباشر في أي سكين خارجي بدون تعارض**:
+  - `MizouPoster.py`: قراءة مسار البوستر أو الاسم الإنجليزي والتقييم مباشرة من `epg_cache.db`.
+  - `MizouEpgTrans.py`: قراءة العنوان والوصف المترجمين فوراً داخل أي سكين.
+  - `MizouPosterPixmap.py`: عارض البوسترات المباشر `render="MizouPosterPixmap"`.
 - **العمل بدون مفتاح أو بمفاتيح AI / TMDB**:
-  - وضع مجاني تلقائي يبحث عن البوسترات عبر TMDB / iTunes / TVMaze / Wikipedia مع ترجمة تلقائية للعناوين الأوروبية بدون الحاجة لأي مفتاح.
+  - وضع مجاني تلقائي يبحث عن البوسترات عبر TMDB / IMDb / TVMaze / Wikipedia مع ترجمة تلقائية للعناوين الأوروبية بدون الحاجة لأي مفتاح.
   - دعم مفاتيح **TMDB**, **Google Gemini**, **Groq Cloud**, **OpenAI**, **DeepSeek**, **OpenRouter**, و**Custom Endpoint**.
+
+---
+
+## دمج البوسترات والترجمة داخل أي سكين خارجي (Skin XML Widgets)
+
+```xml
+<widget source="session.Event_Now" render="MizouPosterPixmap" position="40,700" size="210,315" zPosition="3" alphatest="blend">
+  <convert type="MizouPoster">Poster</convert>
+</widget>
+<widget source="session.Event_Now" render="Label" position="270,710" size="980,260" font="Regular;26">
+  <convert type="MizouEpgTrans">Full</convert>
+</widget>
+```
 
 ---
 
 ## التثبيت على أجهزة Enigma2 عبر Telnet / SSH
 
 ```sh
-opkg install --force-reinstall --force-overwrite /tmp/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.1.6_all.ipk
+opkg install --force-reinstall --force-overwrite /tmp/enigma2-plugin-extensions-epgtranslator-ai-mizouh1984_1.1.7_all.ipk
 ```
 
 ---

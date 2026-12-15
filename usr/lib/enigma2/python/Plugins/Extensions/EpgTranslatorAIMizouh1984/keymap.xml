@@ -1,0 +1,5 @@
+<keymap>
+	<map context="EpgTranslatorLongOkActions">
+		<key id="KEY_OK" mapto="openPosterOverlayLong" flags="l" />
+	</map>
+</keymap>
