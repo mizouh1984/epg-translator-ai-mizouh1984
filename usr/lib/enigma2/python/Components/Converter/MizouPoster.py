@@ -24,7 +24,14 @@ from Components.Element import cached
 _PY2 = sys.version_info[0] < 3
 _DB_FILE = "/etc/enigma2/epg_cache.db"
 _CFG_FILE = "/etc/enigma2/epgtranslator_ai.json"
-_CFG_CACHE = {"ts": 0.0, "target_lang": "ar", "poster_dir": "auto"}
+_CFG_CACHE = {
+    "ts": 0.0,
+    "target_lang": "ar",
+    "poster_dir": "auto",
+    "poster_export_path": "/tmp/poster",
+    "poster_display_mode": "osd",
+    "tmdb_enabled": True,
+}
 _MEM_CACHE = {}
 
 _PREFIX_RE = re.compile(
@@ -86,6 +93,9 @@ def _load_cfg():
                 data = json.load(f)
             _CFG_CACHE["target_lang"] = str(data.get("target_lang", "ar") or "ar")
             _CFG_CACHE["poster_dir"] = str(data.get("poster_dir", "auto") or "auto")
+            _CFG_CACHE["poster_export_path"] = str(data.get("poster_export_path", "/tmp/poster") or "/tmp/poster")
+            _CFG_CACHE["poster_display_mode"] = str(data.get("poster_display_mode", "osd") or "osd").strip().lower()
+            _CFG_CACHE["tmdb_enabled"] = bool(data.get("tmdb_enabled", True))
     except Exception:
         pass
     return _CFG_CACHE
@@ -122,45 +132,58 @@ def _extract_orig(short_d, ext_d):
     return u""
 
 
-def _find_local_poster(names, cfg):
+def _find_local_poster(names, cfg, event_id=0):
     dirs = []
-    pref = cfg.get("poster_dir", "auto")
-    if pref and pref.lower() != "auto":
+    exp = str(cfg.get("poster_export_path", "/tmp/poster") or "/tmp/poster").strip()
+    if exp and exp.lower() not in ("same", "none", "off"):
+        dirs.append(exp)
+    pref = str(cfg.get("poster_dir", "auto") or "auto").strip()
+    if pref and pref.lower() != "auto" and pref not in dirs:
         dirs.append(pref)
-    for d in ("/media/hdd/poster", "/media/usb/poster", "/tmp/poster"):
+    for d in ("/tmp/poster", "/media/hdd/poster", "/media/usb/poster", "/media/hdd/xtraEvent/poster", "/media/usb/xtraEvent/poster"):
         if d not in dirs:
             dirs.append(d)
+    cand_names = []
+    try:
+        eid_int = int(event_id or 0)
+    except Exception:
+        eid_int = 0
+    if eid_int > 0:
+        cand_names.append(str(eid_int))
+    for nm in (names or []):
+        if nm and nm not in cand_names:
+            cand_names.append(nm)
     for d in dirs:
         if not os.path.isdir(d):
             continue
-        for name in names:
+        for name in cand_names:
             n = re.sub(r'[\\/:*?"<>|]+', "", _to_u(name).strip()).strip(". ")
             if not n:
                 continue
-            for ext in (".jpg", ".png"):
+            for ext in (".jpg", ".jpeg", ".png"):
                 p = os.path.join(d, n + ext)
                 try:
-                    if os.path.exists(p) and os.path.getsize(p) > 512:
+                    if os.path.exists(p) and os.path.getsize(p) > 256:
                         return p
                 except Exception:
                     pass
     return ""
 
 
-def _lookup_cached_record(title, short_d, ext_d):
+def _lookup_cached_record(title, short_d, ext_d, event_id=0):
     cfg = _load_cfg()
     clean_t = _clean_title(title)
     orig_t = _extract_orig(short_d, ext_d)
-    if not clean_t and not orig_t:
+    if not clean_t and not orig_t and not event_id:
         return {}
 
-    mem_k = u"%s|%s|%s" % (clean_t.lower(), orig_t.lower(), cfg.get("target_lang", "ar"))
+    mem_k = u"%s|%s|%s|%s" % (event_id or 0, clean_t.lower(), orig_t.lower(), cfg.get("target_lang", "ar"))
     cached_hit = _MEM_CACHE.get(mem_k)
     if cached_hit is not None:
         return cached_hit
 
     res = {}
-    cands = [x for x in (orig_t, clean_t) if x]
+    cands = [x for x in (orig_t, clean_t, title) if x]
     if sqlite3 is not None and os.path.exists(_DB_FILE):
         try:
             conn = sqlite3.connect(_DB_FILE, timeout=0.35)
@@ -179,7 +202,11 @@ def _lookup_cached_record(title, short_d, ext_d):
                     if row:
                         eng, trg, trg_ov, eng_ov, pfile, yr, rating, src = row
                         if not pfile or not os.path.exists(pfile):
-                            pfile = _find_local_poster([eng, trg, cand], cfg)
+                            pfile = _find_local_poster([eng, trg, cand], cfg, event_id=event_id)
+                        elif event_id:
+                            exp_p = _find_local_poster([eng, trg, cand], cfg, event_id=event_id)
+                            if exp_p:
+                                pfile = exp_p
                         res = {
                             "english_title": _to_u(eng),
                             "target_title": _to_u(trg),
@@ -196,7 +223,7 @@ def _lookup_cached_record(title, short_d, ext_d):
             pass
 
     if not res:
-        local_p = _find_local_poster(cands, cfg)
+        local_p = _find_local_poster(cands, cfg, event_id=event_id)
         if local_p:
             res = {"english_title": orig_t or clean_t, "poster_file": _to_e2_str(local_p)}
 
@@ -215,21 +242,25 @@ class MizouPoster(Converter):
     def _read_event(self):
         ev = getattr(self.source, "event", None)
         if ev is None:
-            return u"", u"", u""
+            return u"", u"", u"", 0
         try:
             title = _to_u(ev.getEventName() or "")
             short_d = _to_u(ev.getShortDescription() or "")
             ext_d = _to_u(ev.getExtendedDescription() or "")
-            return title, short_d, ext_d
+            try:
+                ev_id = int(ev.getEventId() or 0)
+            except Exception:
+                ev_id = 0
+            return title, short_d, ext_d, ev_id
         except Exception:
-            return u"", u"", u""
+            return u"", u"", u"", 0
 
     @cached
     def getText(self):
-        title, short_d, ext_d = self._read_event()
-        if not title:
+        title, short_d, ext_d, ev_id = self._read_event()
+        if not title and not ev_id:
             return ""
-        rec = _lookup_cached_record(title, short_d, ext_d)
+        rec = _lookup_cached_record(title, short_d, ext_d, event_id=ev_id)
         m = self.mode.lower()
         if m in ("", "poster", "posterpath", "path"):
             return rec.get("poster_file", "")

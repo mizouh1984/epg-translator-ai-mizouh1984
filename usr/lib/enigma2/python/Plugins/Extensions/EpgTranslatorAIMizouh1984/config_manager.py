@@ -44,8 +44,10 @@ DEFAULT_CONFIG = {
     "auto_hide_infobar": True,
     "sync_with_infobar": True,
     "poster_dir": "auto",
+    "poster_export_path": "/tmp/poster",
+    "poster_display_mode": "osd",
     "ota_version_url": "",
-    "installed_version": "1.1.8"
+    "installed_version": "1.1.9"
 }
 
 def _load_keys_txt(cfg):

@@ -7,6 +7,7 @@
 # 5) Caches matches in SQLite epg_cache.db (tmdb_cache table) for instant 0ms hits
 
 import hashlib
+import io
 import json
 import os
 import re
@@ -14,6 +15,11 @@ import ssl
 import threading
 import time
 import unicodedata
+
+try:
+    from PIL import Image as _PILImage
+except Exception:
+    _PILImage = None
 
 try:
     import sqlite3
@@ -235,12 +241,16 @@ def resolve_poster_dir(cfg=None):
     if isinstance(cfg, dict):
         pref = str(cfg.get("poster_dir", "auto") or "auto").strip()
     if pref and pref.lower() != "auto":
-        try:
-            if not os.path.exists(pref):
-                os.makedirs(pref)
-            return pref
-        except Exception:
-            pass
+        # Avoid creating directories on unmounted /media/hdd or /media/usb flash rootfs
+        if (pref.startswith("/media/hdd/") and not os.path.isdir("/media/hdd")) or (pref.startswith("/media/usb/") and not os.path.isdir("/media/usb")):
+            pref = ""
+        else:
+            try:
+                if not os.path.exists(pref):
+                    os.makedirs(pref)
+                return pref
+            except Exception:
+                pass
     for base in ("/media/hdd", "/media/usb"):
         if os.path.isdir(base) and os.access(base, os.W_OK):
             pdir = os.path.join(base, "poster")
@@ -259,6 +269,118 @@ def resolve_poster_dir(cfg=None):
     return tmp_dir
 
 
+def resolve_export_dir(cfg=None):
+    pref = "/tmp/poster"
+    if isinstance(cfg, dict):
+        pref = str(cfg.get("poster_export_path", "/tmp/poster") or "/tmp/poster").strip()
+    low = pref.lower()
+    if low in ("none", "off", "disabled", "false", "0"):
+        return ""
+    if low in ("same", "auto", ""):
+        return resolve_poster_dir(cfg)
+    if (pref.startswith("/media/hdd") and not os.path.isdir("/media/hdd")) or (pref.startswith("/media/usb") and not os.path.isdir("/media/usb")):
+        pref = "/tmp/poster"
+    try:
+        if not os.path.exists(pref):
+            os.makedirs(pref)
+        return pref
+    except Exception:
+        fallback = "/tmp/poster"
+        try:
+            if not os.path.exists(fallback):
+                os.makedirs(fallback)
+        except Exception:
+            pass
+        return fallback
+
+
+def _poster_alias_filenames(event_id=0, english_title="", clean_title="", raw_title=""):
+    names = []
+    seen = set()
+    try:
+        eid = int(event_id or 0)
+    except Exception:
+        eid = 0
+    if eid > 0:
+        eid_fn = "%d.jpg" % eid
+        names.append(eid_fn)
+        seen.add(eid_fn.lower())
+    for cand in (raw_title, clean_title, english_title):
+        t = _to_text(cand).strip()
+        if not t:
+            continue
+        safe = _safe_filename(t)
+        if not safe or safe == "poster":
+            continue
+        fn = safe + ".jpg"
+        low = fn.lower()
+        if low not in seen:
+            seen.add(low)
+            names.append(fn)
+    return names
+
+
+def _atomic_write_bytes(dest_path, data):
+    tmp_path = "%s.%s.tmp" % (dest_path, threading.current_thread().ident or 0)
+    with open(tmp_path, "wb") as f:
+        f.write(data)
+    try:
+        os.replace(tmp_path, dest_path)
+    except Exception:
+        if os.path.exists(dest_path):
+            os.remove(dest_path)
+        os.rename(tmp_path, dest_path)
+
+
+def export_poster_to_skin_cache(src_poster_file, event_id=0, english_title="", clean_title="", raw_title="", cfg=None):
+    if not src_poster_file or not os.path.exists(src_poster_file):
+        return []
+    if isinstance(cfg, dict) and str(cfg.get("poster_display_mode", "osd") or "osd").strip().lower() == "disabled":
+        return []
+    try:
+        src_size = os.path.getsize(src_poster_file)
+        if src_size < 512:
+            return []
+    except Exception:
+        return []
+
+    export_dir = resolve_export_dir(cfg)
+    if not export_dir:
+        return []
+
+    aliases = _poster_alias_filenames(
+        event_id=event_id,
+        english_title=english_title,
+        clean_title=clean_title,
+        raw_title=raw_title
+    )
+    if not aliases:
+        return []
+
+    exported = []
+    src_data = None
+    src_abs = os.path.abspath(src_poster_file)
+    for fn in aliases:
+        dest_path = os.path.join(export_dir, fn)
+        if os.path.abspath(dest_path) == src_abs:
+            exported.append(dest_path)
+            continue
+        try:
+            if os.path.exists(dest_path) and os.path.getsize(dest_path) == src_size:
+                exported.append(dest_path)
+                continue
+            if src_data is None:
+                with open(src_poster_file, "rb") as rf:
+                    src_data = rf.read()
+                if not src_data or len(src_data) < 512:
+                    break
+            _atomic_write_bytes(dest_path, src_data)
+            exported.append(dest_path)
+        except Exception:
+            continue
+    return exported
+
+
 def _ssl_context():
     try:
         return ssl.create_default_context()
@@ -268,7 +390,7 @@ def _ssl_context():
 
 def _http_get_json(url, timeout=8):
     req = urllib_request.Request(url, headers={
-        "User-Agent": "Mozilla/5.0 EpgTranslatorAIMizouh1984/1.1.8",
+        "User-Agent": "Mozilla/5.0 EpgTranslatorAIMizouh1984/1.1.9",
         "Accept": "application/json",
     })
     ctx = _ssl_context()
@@ -276,45 +398,81 @@ def _http_get_json(url, timeout=8):
     return json.loads(resp.read().decode("utf-8"))
 
 
-def download_poster(poster_url, english_title, clean_title, cfg=None):
+def _normalize_image_bytes(data):
+    if not data or len(data) < 512:
+        return None, ""
+    is_jpg = (data[:3] == b"\xff\xd8\xff")
+    is_png = (data[:8] == b"\x89PNG\r\n\x1a\n")
+    is_webp = (len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP")
+    if is_jpg:
+        return data, ".jpg"
+    if _PILImage is not None and (is_png or is_webp or data[:4] == b"GIF8"):
+        try:
+            im = _PILImage.open(io.BytesIO(data))
+            if im.mode not in ("RGB", "L"):
+                im = im.convert("RGB")
+            elif im.mode == "L":
+                im = im.convert("RGB")
+            out_buf = io.BytesIO()
+            im.save(out_buf, format="JPEG", quality=90)
+            jpg_bytes = out_buf.getvalue()
+            if jpg_bytes and jpg_bytes[:3] == b"\xff\xd8\xff":
+                return jpg_bytes, ".jpg"
+        except Exception:
+            pass
+    if is_png:
+        return data, ".png"
+    return None, ""
+
+
+def download_poster(poster_url, english_title, clean_title, cfg=None, raw_title="", event_id=0):
     if not poster_url:
+        return ""
+    if isinstance(cfg, dict) and str(cfg.get("poster_display_mode", "osd") or "osd").strip().lower() == "disabled":
         return ""
     lower_u = str(poster_url).lower()
     if lower_u.endswith(".svg") or ".svg?" in lower_u:
         return ""
     pdir = resolve_poster_dir(cfg)
-    fname_base = _safe_filename(english_title or clean_title)
+    fname_base = _safe_filename(english_title or clean_title or raw_title)
     dest_jpg = os.path.join(pdir, fname_base + ".jpg")
     dest_png = os.path.join(pdir, fname_base + ".png")
     try:
+        existing = ""
         if os.path.exists(dest_jpg) and os.path.getsize(dest_jpg) > 1024:
-            return dest_jpg
-        if os.path.exists(dest_png) and os.path.getsize(dest_png) > 1024:
-            return dest_png
+            existing = dest_jpg
+        elif os.path.exists(dest_png) and os.path.getsize(dest_png) > 1024:
+            existing = dest_png
+        if existing:
+            export_poster_to_skin_cache(
+                existing,
+                event_id=event_id,
+                english_title=english_title,
+                clean_title=clean_title,
+                raw_title=raw_title,
+                cfg=cfg
+            )
+            return existing
         req = urllib_request.Request(poster_url, headers={
-            "User-Agent": "Mozilla/5.0 EpgTranslatorAIMizouh1984/1.1.8"
+            "User-Agent": "Mozilla/5.0 EpgTranslatorAIMizouh1984/1.1.9",
+            "Accept": "image/jpeg,image/png,image/*;q=0.8",
         })
         ctx = _ssl_context()
         resp = urllib_request.urlopen(req, timeout=12, context=ctx) if ctx is not None else urllib_request.urlopen(req, timeout=12)
-        data = resp.read()
-        if not data or len(data) < 1024:
+        raw_data = resp.read()
+        norm_data, ext = _normalize_image_bytes(raw_data)
+        if not norm_data or not ext:
             return ""
-        # Validate native Enigma2 ePicLoad image magic bytes (JPEG or PNG only)
-        if data[:3] == b"\xff\xd8\xff":
-            dest_path = dest_jpg
-        elif data[:8] == b"\x89PNG\r\n\x1a\n":
-            dest_path = dest_png
-        else:
-            return ""
-        tmp_path = dest_path + ".tmp"
-        with open(tmp_path, "wb") as f:
-            f.write(data)
-        try:
-            os.replace(tmp_path, dest_path)
-        except Exception:
-            if os.path.exists(dest_path):
-                os.remove(dest_path)
-            os.rename(tmp_path, dest_path)
+        dest_path = dest_jpg if ext == ".jpg" else dest_png
+        _atomic_write_bytes(dest_path, norm_data)
+        export_poster_to_skin_cache(
+            dest_path,
+            event_id=event_id,
+            english_title=english_title,
+            clean_title=clean_title,
+            raw_title=raw_title,
+            cfg=cfg
+        )
         return dest_path
     except Exception:
         return ""
@@ -378,13 +536,22 @@ def _tmdb_cache_key(clean_title, target_lang):
     return _md5_hex(u"%s|%s" % (norm, target_lang)), _md5_hex(norm)
 
 
-def _get_cached_tmdb(clean_title, target_lang, cfg=None):
+def _get_cached_tmdb(clean_title, target_lang, cfg=None, raw_title="", event_id=0):
     key_id, _title_md5 = _tmdb_cache_key(clean_title, target_lang)
     now_ts = int(time.time())
     if sqlite3 is None:
         rec = _MEM_TMDB_CACHE.get(key_id)
         if rec and not rec.get("found"):
-            return {"found": False} if (now_ts - rec.get("updated_at", 0) < 21600) else None
+            return {"found": False} if (now_ts - rec.get("updated_at", 0) < 45) else None
+        if rec and rec.get("poster_file") and os.path.exists(rec["poster_file"]):
+            export_poster_to_skin_cache(
+                rec["poster_file"],
+                event_id=event_id,
+                english_title=rec.get("english_title", ""),
+                clean_title=rec.get("clean_title", clean_title),
+                raw_title=raw_title,
+                cfg=cfg
+            )
         return rec
 
     with _TMDB_LOCK:
@@ -404,17 +571,26 @@ def _get_cached_tmdb(clean_title, target_lang, cfg=None):
                 (tmdb_id, media_type, c_title, eng_title, trg_title, trg_ov, eng_ov,
                  poster_path, poster_file, yr, rating, src, found, updated_at) = row
                 if not found:
-                    if now_ts - int(updated_at or 0) < 120:
+                    if now_ts - int(updated_at or 0) < 45:
                         return {"found": False}
                     return None
                 # Re-download poster silently if file is missing on /tmp after reboot
                 if poster_path and (not poster_file or not os.path.exists(poster_file)):
                     p_url = poster_path if poster_path.startswith("http") else ("https://image.tmdb.org/t/p/w500" + poster_path)
-                    re_dl = download_poster(p_url, eng_title, c_title, cfg)
+                    re_dl = download_poster(p_url, eng_title, c_title, cfg, raw_title=raw_title, event_id=event_id)
                     if re_dl:
                         poster_file = re_dl
                         conn.execute("UPDATE tmdb_cache SET poster_file = ?, updated_at = ? WHERE cache_key = ?", (poster_file, now_ts, key_id))
                         conn.commit()
+                elif poster_file and os.path.exists(poster_file):
+                    export_poster_to_skin_cache(
+                        poster_file,
+                        event_id=event_id,
+                        english_title=eng_title,
+                        clean_title=c_title or clean_title,
+                        raw_title=raw_title,
+                        cfg=cfg
+                    )
                 return {
                     "found": True,
                     "tmdb_id": tmdb_id,
@@ -958,7 +1134,7 @@ def _search_imdb_suggestion(clean_title, year_hint="", cast_hints=None, cfg=None
                     continue
                 iw = int(img.get("width", 0) or 0) if isinstance(img, dict) else 0
                 ih = int(img.get("height", 0) or 0) if isinstance(img, dict) else 0
-                if iw > 0 and ih > 0 and ih < iw * 0.78:
+                if iw > 0 and ih > 0 and ih < iw * 0.68:
                     continue
 
                 sc = 100.0 - (pos * 12.0)
@@ -1266,8 +1442,9 @@ def _looks_like_swapped_short_title(raw_title, short_desc):
     return True
 
 
-def fetch_tmdb_metadata_and_poster(cfg, raw_title, short_desc="", ext_desc="", channel_name="", service_ref="", ai_title="", ai_year=""):
-    if not raw_title or not bool(cfg.get("tmdb_enabled", True)):
+def fetch_tmdb_metadata_and_poster(cfg, raw_title, short_desc="", ext_desc="", channel_name="", service_ref="", ai_title="", ai_year="", event_id=0):
+    d_mode = str(cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+    if not raw_title or d_mode == "disabled" or not bool(cfg.get("tmdb_enabled", True)):
         return None
 
     use_clean = bool(cfg.get("sanitize_titles", True))
@@ -1306,7 +1483,9 @@ def fetch_tmdb_metadata_and_poster(cfg, raw_title, short_desc="", ext_desc="", c
     target_lang = cfg.get("target_lang", "ar")
     use_cache = bool(cfg.get("cache_enabled", True))
     if use_cache:
-        cached = _get_cached_tmdb(cache_key_title, target_lang, cfg)
+        cached = _get_cached_tmdb(cache_key_title, target_lang, cfg, raw_title=raw_title, event_id=event_id)
+        if cached is None and cache_key_title != clean_title:
+            cached = _get_cached_tmdb(clean_title, target_lang, cfg, raw_title=raw_title, event_id=event_id)
         if cached is not None:
             if cached.get("found"):
                 if extracted_orig and not cached.get("extracted_original"):
@@ -1351,10 +1530,21 @@ def fetch_tmdb_metadata_and_poster(cfg, raw_title, short_desc="", ext_desc="", c
         res["extracted_original"] = extracted_orig or swapped_short
         res["bouquet"] = bouquet_name
         res["clean_title"] = swapped_short or clean_title
+        if res.get("poster_file"):
+            res["exported_files"] = export_poster_to_skin_cache(
+                res.get("poster_file"),
+                event_id=event_id,
+                english_title=res.get("english_title", ""),
+                clean_title=res.get("clean_title", ""),
+                raw_title=raw_title,
+                cfg=cfg
+            )
         if use_cache:
             _save_cached_tmdb(cache_key_title, target_lang, res)
+            if cache_key_title != clean_title:
+                _save_cached_tmdb(clean_title, target_lang, res)
         return res
 
-    if use_cache:
+    if use_cache and not ai_clean:
         _save_cached_tmdb(cache_key_title, target_lang, {"found": False})
     return None

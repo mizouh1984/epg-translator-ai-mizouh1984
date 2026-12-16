@@ -1,8 +1,8 @@
 {
   "plugin": "Epg translator ai mizouh1984",
   "package": "enigma2-plugin-extensions-epgtranslator-ai-mizouh1984",
-  "version": "1.1.8",
-  "changelog": "تحديث 1.1.8: فحص آمن تماماً لإعدادات زر OK يدعم OpenATV 7.6 (ok_is_channelselection و ButtonSetup و /etc/enigma2/settings) و OpenPLi (okbutton_mode) بدون أخطاء ConfigSubsection أو AttributeError، مع عدم المساس بـ toggleShow/InfoBar نهائياً عند تفعيل قائمة القنوات أو وضع OK Long وتحديث الربط فوراً بعد حفظ الإعدادات.",
+  "version": "1.1.9",
+  "changelog": "تحديث 1.1.9: إصلاح أخطاء جلب البوسترات وتحويلها تلقائياً إلى JPG متوافق مع ePicLoad، وإضافة مسار تصدير البوسترات المشترك للسكينات (مثل Fury و Metrix و Estuary و xtraEvent) بصيغ <event_id>.jpg و <title>.jpg، بالإضافة إلى خيار وضع العرض (داخل البلوجن / تغذية السكين بالخلفية / إيقاف) لمنع أي تعارض مع نوافذ السكين.",
   "ipk_url": "",
   "min_enigma2_python": "2.7 / 3.9+"
 }

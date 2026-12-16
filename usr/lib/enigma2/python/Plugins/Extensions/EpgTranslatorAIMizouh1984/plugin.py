@@ -299,8 +299,13 @@ def _read_upcoming_epg(session, max_events=8):
                     if not ev_title and not ev_short and not ev_ext:
                         continue
                     b_ts = begin_ts or 0
+                    try:
+                        eid_int = int(_eid or 0)
+                    except Exception:
+                        eid_int = 0
                     seen_begins.add(b_ts)
                     events.append({
+                        "event_id": eid_int,
                         "begin": b_ts,
                         "time": _fmt_ev_time(b_ts, dur or 0),
                         "title": ev_title or "",
@@ -323,10 +328,14 @@ def _read_upcoming_epg(session, max_events=8):
                 if ev0:
                     b0 = ev0.getBeginTime() or 0
                     d0 = ev0.getDuration() or 0
+                    try:
+                        eid0 = int(ev0.getEventId() or 0)
+                    except Exception:
+                        eid0 = 0
                     t0, s0, e0 = ev0.getEventName() or "", ev0.getShortDescription() or "", ev0.getExtendedDescription() or ""
                     if t0 or s0 or e0:
                         seen_begins.add(b0)
-                        events.append({"begin": b0, "time": _fmt_ev_time(b0, d0), "title": t0, "short": s0, "ext": e0, "dur": d0})
+                        events.append({"event_id": eid0, "begin": b0, "time": _fmt_ev_time(b0, d0), "title": t0, "short": s0, "ext": e0, "dur": d0})
                         cur_q_ts = b0 + d0 + 30
             else:
                 last_ev = events[-1]
@@ -339,10 +348,14 @@ def _read_upcoming_epg(session, max_events=8):
                         bx = evx.getBeginTime() or 0
                         if bx not in seen_begins:
                             dx = evx.getDuration() or 0
+                            try:
+                                eidx = int(evx.getEventId() or 0)
+                            except Exception:
+                                eidx = 0
                             tx, sx, ex = evx.getEventName() or "", evx.getShortDescription() or "", evx.getExtendedDescription() or ""
                             if tx or sx or ex:
                                 seen_begins.add(bx)
-                                events.append({"begin": bx, "time": _fmt_ev_time(bx, dx), "title": tx, "short": sx, "ext": ex, "dur": dx})
+                                events.append({"event_id": eidx, "begin": bx, "time": _fmt_ev_time(bx, dx), "title": tx, "short": sx, "ext": ex, "dur": dx})
                                 cur_q_ts = max(cur_q_ts, bx + dx + 30)
                 except Exception:
                     pass
@@ -359,10 +372,14 @@ def _read_upcoming_epg(session, max_events=8):
                     if bn in seen_begins or bn <= 0:
                         cur_q_ts += 1800
                         continue
+                    try:
+                        eidn = int(evn.getEventId() or 0)
+                    except Exception:
+                        eidn = 0
                     tn, sn, en = evn.getEventName() or "", evn.getShortDescription() or "", evn.getExtendedDescription() or ""
                     if tn or sn or en:
                         seen_begins.add(bn)
-                        events.append({"begin": bn, "time": _fmt_ev_time(bn, dn), "title": tn, "short": sn, "ext": en, "dur": dn})
+                        events.append({"event_id": eidn, "begin": bn, "time": _fmt_ev_time(bn, dn), "title": tn, "short": sn, "ext": en, "dur": dn})
                     cur_q_ts = bn + max(60, dn) + 30
         except Exception:
             pass
@@ -370,11 +387,12 @@ def _read_upcoming_epg(session, max_events=8):
     if events:
         events.sort(key=lambda x: x.get("begin", 0))
 
-    cur_ev = events[0] if len(events) >= 1 else {"begin": 0, "time": "", "title": "", "short": "", "ext": ""}
-    next_ev = events[1] if len(events) >= 2 else {"begin": 0, "time": "", "title": "", "short": "", "ext": ""}
+    cur_ev = events[0] if len(events) >= 1 else {"event_id": 0, "begin": 0, "time": "", "title": "", "short": "", "ext": ""}
+    next_ev = events[1] if len(events) >= 2 else {"event_id": 0, "begin": 0, "time": "", "title": "", "short": "", "ext": ""}
     return {
         "ref": ref_str,
         "channel": ch_name,
+        "event_id": cur_ev.get("event_id", 0),
         "begin": cur_ev.get("begin", 0),
         "time": cur_ev.get("time", ""),
         "title": cur_ev.get("title", ""),
@@ -558,9 +576,11 @@ def _translate_events_with_tmdb(cfg, events, channel_name="", service_ref=""):
     priority_events = events[:4]
     tmdb_slots = {}
     batch_box = {"results": []}
+    d_mode = str(cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+    posters_active = bool(cfg.get("tmdb_enabled", True)) and d_mode != "disabled"
 
     def fetch_poster_slot(idx, ev_item):
-        if idx >= 3 or not bool(cfg.get("tmdb_enabled", True)):
+        if idx >= 3 or not posters_active:
             return
         try:
             tmdb_slots[idx] = fetch_tmdb_metadata_and_poster(
@@ -569,7 +589,8 @@ def _translate_events_with_tmdb(cfg, events, channel_name="", service_ref=""):
                 ev_item.get("short", ""),
                 ev_item.get("ext", ""),
                 channel_name=channel_name,
-                service_ref=service_ref
+                service_ref=service_ref,
+                event_id=int(ev_item.get("event_id", 0) or 0)
             )
         except Exception:
             tmdb_slots[idx] = None
@@ -581,11 +602,12 @@ def _translate_events_with_tmdb(cfg, events, channel_name="", service_ref=""):
             batch_box["results"] = []
 
     poster_threads = []
-    for i in range(min(3, len(priority_events))):
-        th_p = threading.Thread(target=fetch_poster_slot, args=(i, priority_events[i]))
-        th_p.daemon = True
-        th_p.start()
-        poster_threads.append(th_p)
+    if posters_active:
+        for i in range(min(3, len(priority_events))):
+            th_p = threading.Thread(target=fetch_poster_slot, args=(i, priority_events[i]))
+            th_p.daemon = True
+            th_p.start()
+            poster_threads.append(th_p)
 
     # Translation runs as a single batch HTTP call and gets dedicated budget
     th_b = threading.Thread(target=run_priority_batch)
@@ -593,11 +615,12 @@ def _translate_events_with_tmdb(cfg, events, channel_name="", service_ref=""):
     th_b.start()
     th_b.join(18.0)
 
-    poster_deadline = time.time() + 4.5
-    for th_p in poster_threads:
-        rem = poster_deadline - time.time()
-        if rem > 0.05:
-            th_p.join(rem)
+    if poster_threads:
+        poster_deadline = time.time() + 8.0
+        for th_p in poster_threads:
+            rem = poster_deadline - time.time()
+            if rem > 0.05:
+                th_p.join(rem)
 
     raw_results = batch_box.get("results") or []
     if not raw_results:
@@ -619,7 +642,7 @@ def _translate_events_with_tmdb(cfg, events, channel_name="", service_ref=""):
         raw_results = fallback_list
 
     # Second-chance AI-guided poster lookup if parallel poster missed but AI returned official English title
-    if bool(cfg.get("tmdb_enabled", True)):
+    if posters_active:
         retry_threads = []
         def retry_slot(idx, ev_item, ai_t, ai_y):
             try:
@@ -631,7 +654,8 @@ def _translate_events_with_tmdb(cfg, events, channel_name="", service_ref=""):
                     channel_name=channel_name,
                     service_ref=service_ref,
                     ai_title=ai_t,
-                    ai_year=ai_y
+                    ai_year=ai_y,
+                    event_id=int(ev_item.get("event_id", 0) or 0)
                 )
                 if res_ai and res_ai.get("found"):
                     tmdb_slots[idx] = res_ai
@@ -647,7 +671,7 @@ def _translate_events_with_tmdb(cfg, events, channel_name="", service_ref=""):
                     th_r.start()
                     retry_threads.append(th_r)
         if retry_threads:
-            r_deadline = time.time() + 4.5
+            r_deadline = time.time() + 6.0
             for th_r in retry_threads:
                 rem = r_deadline - time.time()
                 if rem > 0.05:
@@ -749,9 +773,11 @@ class EpgTranslatorLiveBanner(Screen):
             self["banner_next"].setText(_format_text(cfg, u"—"))
 
         self.show()
-        poster_now = (res.get("tmdb") or {}).get("poster_file", "") if isinstance(res, dict) else ""
-        poster_next = (next_res.get("tmdb") or {}).get("poster_file", "") if isinstance(next_res, dict) else ""
-        poster_third = (third_res.get("tmdb") or {}).get("poster_file", "") if isinstance(third_res, dict) else ""
+        d_mode = str(cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+        posters_active = bool(cfg.get("tmdb_enabled", True)) and d_mode != "disabled"
+        poster_now = ((res.get("tmdb") or {}).get("poster_file", "") if isinstance(res, dict) else "") if posters_active else ""
+        poster_next = ((next_res.get("tmdb") or {}).get("poster_file", "") if isinstance(next_res, dict) else "") if posters_active else ""
+        poster_third = ((third_res.get("tmdb") or {}).get("poster_file", "") if isinstance(third_res, dict) else "") if posters_active else ""
         _load_poster_to_widget(self, "banner_poster", poster_now, width=196, height=288)
         _load_poster_to_widget(self, "banner_next_poster", poster_next, width=84, height=126)
         _load_poster_to_widget(self, "banner_third_poster", poster_third, width=84, height=126)
@@ -891,9 +917,11 @@ class EpgTranslatorSecondInfoBar(Screen):
         self["sb_footer"].setText(_format_text(cfg, footer_txt, force_rtl=(ui_lang == "ar")))
 
         self.show()
-        p_now = (res_now.get("tmdb") or {}).get("poster_file", "") if isinstance(res_now, dict) else ""
-        p_next = (res_next.get("tmdb") or {}).get("poster_file", "") if isinstance(res_next, dict) else ""
-        p_third = (res_third.get("tmdb") or {}).get("poster_file", "") if isinstance(res_third, dict) else ""
+        d_mode = str(cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+        posters_active = bool(cfg.get("tmdb_enabled", True)) and d_mode != "disabled"
+        p_now = ((res_now.get("tmdb") or {}).get("poster_file", "") if isinstance(res_now, dict) else "") if posters_active else ""
+        p_next = ((res_next.get("tmdb") or {}).get("poster_file", "") if isinstance(res_next, dict) else "") if posters_active else ""
+        p_third = ((res_third.get("tmdb") or {}).get("poster_file", "") if isinstance(res_third, dict) else "") if posters_active else ""
         _load_poster_to_widget(self, "sb_now_poster", p_now, width=256, height=384)
         _load_poster_to_widget(self, "sb_next_poster", p_next, width=220, height=330)
         _load_poster_to_widget(self, "sb_third_poster", p_third, width=152, height=228)
@@ -976,9 +1004,14 @@ class EpgAutoTranslatorService(object):
             return
         if self.second_bar is not None and getattr(self.second_bar, "shown", False):
             return
+        cfg = load_config()
+        d_mode = str(cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+        if d_mode == "skin_feed":
+            # Skin Feed Mode: translate & export posters silently in background without opening LiveBanner over native InfoBar
+            self._on_zap_settled(force_show=False, background_only=True)
+            return
         if not self._can_show_banner():
             return
-        cfg = load_config()
         if not bool(cfg.get("sync_with_infobar", True)):
             return
         if int(cfg.get("auto_banner_seconds", 8) or 0) <= 0:
@@ -1016,9 +1049,10 @@ class EpgAutoTranslatorService(object):
             service = self
             cfg = load_config()
             t_mode = str(cfg.get("trigger_mode", "auto") or "auto").strip().lower()
+            d_mode = str(cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
             double_ok_enabled = bool(cfg.get("double_ok_secondbar", True))
             channel_list_active = _is_ok_channel_list_mode()
-            intercept_short_ok = double_ok_enabled and (
+            intercept_short_ok = double_ok_enabled and (d_mode != "skin_feed") and (
                 t_mode == "double_ok" or (t_mode == "auto" and not channel_list_active)
             )
             long_ok_active = double_ok_enabled and (t_mode != "infobar_sync")
@@ -1048,8 +1082,9 @@ class EpgAutoTranslatorService(object):
                     def wrapped_toggleShow(*args, **kwargs):
                         cur_cfg = load_config()
                         cur_mode = str(cur_cfg.get("trigger_mode", "auto") or "auto").strip().lower()
-                        # OpenATV 7.6+ / OE-Alliance safety: never intercept short OK when Channel List is active
-                        if cur_mode in ("ok_long", "infobar_sync") or (cur_mode == "auto" and _is_ok_channel_list_mode()):
+                        cur_dmode = str(cur_cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+                        # OpenATV 7.6+ / OE-Alliance / Skin Feed safety: never intercept short OK when Channel List or Skin Feed is active
+                        if cur_dmode == "skin_feed" or cur_mode in ("ok_long", "infobar_sync") or (cur_mode == "auto" and _is_ok_channel_list_mode()):
                             return orig_toggle(*args, **kwargs)
                         if not bool(cur_cfg.get("double_ok_secondbar", True)):
                             return orig_toggle(*args, **kwargs)
@@ -1077,7 +1112,8 @@ class EpgAutoTranslatorService(object):
                                     def wrapped_sb(*a, **kw):
                                         cur_cfg = load_config()
                                         cur_mode = str(cur_cfg.get("trigger_mode", "auto") or "auto").strip().lower()
-                                        if bool(cur_cfg.get("double_ok_secondbar", True)) and cur_mode != "infobar_sync" and not (cur_mode == "auto" and _is_ok_channel_list_mode()):
+                                        cur_dmode = str(cur_cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+                                        if cur_dmode != "skin_feed" and bool(cur_cfg.get("double_ok_secondbar", True)) and cur_mode != "infobar_sync" and not (cur_mode == "auto" and _is_ok_channel_list_mode()):
                                             service.showSecondInfoBarNow()
                                             return
                                         return fn_orig(*a, **kw)
@@ -1241,16 +1277,21 @@ class EpgAutoTranslatorService(object):
                     if self._inflight_events.get(sig) is ev_wait:
                         self._inflight_events.pop(sig, None)
 
-    def _on_zap_settled(self, force_show=False):
+    def _on_zap_settled(self, force_show=False, background_only=False):
         cfg = load_config()
-        if not force_show and not cfg.get("auto_translate_on_zap", True):
+        d_mode = str(cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+        if d_mode == "skin_feed":
+            background_only = True
+        if not force_show and not background_only and not cfg.get("auto_translate_on_zap", True):
+            return
+        if background_only and not cfg.get("auto_translate_on_zap", True) and not cfg.get("tmdb_enabled", True):
             return
         batch_limit = max(5, min(10, int(cfg.get("batch_size", 8) or 8)))
         ev_pack = _read_upcoming_epg(self.session, max_events=batch_limit)
         events = ev_pack.get("events", [])
         if not events:
             return
-        if bool(cfg.get("skip_same_lang", True)) and _is_already_target_language(
+        if not background_only and bool(cfg.get("skip_same_lang", True)) and _is_already_target_language(
             cfg.get("target_lang", "ar"), ev_pack.get("title", ""), ev_pack.get("short", ""), ev_pack.get("ext", "")
         ):
             return
@@ -1259,7 +1300,7 @@ class EpgAutoTranslatorService(object):
             return
         self.last_event_sig = sig
         cached_hit = self._last_batch_cache.get(sig)
-        if force_show and cached_hit:
+        if force_show and not background_only and cached_hit:
             results = cached_hit[1]
             res_now = results[0]
             res_next = results[1] if len(results) > 1 else None
@@ -1278,7 +1319,7 @@ class EpgAutoTranslatorService(object):
         def worker():
             try:
                 results = self._translate_shared_sig(sig, cfg, ev_pack)
-                if not results:
+                if not results or background_only:
                     return
                 res_now = results[0]
                 res_next = results[1] if len(results) > 1 else None
@@ -1488,6 +1529,22 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
             ("/tmp/poster", "/tmp/poster"),
         ]
 
+        export_choices = [
+            ("/tmp/poster", "/tmp/poster (RAM / Standard Skins)"),
+            ("/media/hdd/poster", "/media/hdd/poster (HDD Shared Cache)"),
+            ("/media/usb/poster", "/media/usb/poster (USB Shared Cache)"),
+            ("/media/hdd/xtraEvent/poster", "/media/hdd/xtraEvent/poster (xtraEvent)"),
+            ("/media/usb/xtraEvent/poster", "/media/usb/xtraEvent/poster (xtraEvent USB)"),
+            ("same", "Same as Main Poster Path Only"),
+            ("none", "Disabled (No Extra Export Copy)"),
+        ]
+
+        display_mode_choices = [
+            ("osd", "Inside Plugin OSD (Banner + 2xOK + Export)"),
+            ("skin_feed", "Skin Feed / Background (Silent Export Only)"),
+            ("disabled", "Disabled (No Poster Fetch)"),
+        ]
+
         trigger_choices = [
             ("auto", "Auto (OpenATV OK-Mode Safe / OK Long + 2xOK)"),
             ("ok_long", "OK Long + 0/INFO (Keep Short OK Untouched)"),
@@ -1500,6 +1557,10 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         cur_key = self.cfg.get("api_keys", {}).get(self.cfg.get("provider", "gemini"), "")
         self.cfg_apikey = ConfigText(default=str(cur_key), fixed_size=False)
         self.cfg_tmdb_enabled = ConfigYesNo(default=bool(self.cfg.get("tmdb_enabled", True)))
+        cur_dmode = str(self.cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+        if cur_dmode not in ("osd", "skin_feed", "disabled"):
+            cur_dmode = "osd"
+        self.cfg_poster_display_mode = ConfigSelection(default=cur_dmode, choices=display_mode_choices)
         self.cfg_sanitize_titles = ConfigYesNo(default=bool(self.cfg.get("sanitize_titles", True)))
         self.cfg_double_ok = ConfigYesNo(default=bool(self.cfg.get("double_ok_secondbar", True)))
         cur_tmode = str(self.cfg.get("trigger_mode", "auto") or "auto").strip().lower()
@@ -1513,6 +1574,10 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
         if cur_pdir not in ("auto", "/media/hdd/poster", "/media/usb/poster", "/tmp/poster"):
             cur_pdir = "auto"
         self.cfg_poster_dir = ConfigSelection(default=cur_pdir, choices=poster_choices)
+        cur_export = str(self.cfg.get("poster_export_path", "/tmp/poster") or "/tmp/poster").strip()
+        if cur_export not in [c[0] for c in export_choices]:
+            export_choices.insert(0, (cur_export, cur_export + " (Custom)"))
+        self.cfg_poster_export_path = ConfigSelection(default=cur_export, choices=export_choices)
         self.cfg_free_fallback = ConfigYesNo(default=bool(self.cfg.get("fallback_free_no_key", True)))
         self.cfg_auto_zap = ConfigYesNo(default=bool(self.cfg.get("auto_translate_on_zap", True)))
         cur_delay = str(self.cfg.get("zap_delay_seconds", 2))
@@ -1543,10 +1608,12 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
             getConfigListEntry(self._fmt(t(self.ui_lang, "double_ok_bar")), self.cfg_double_ok),
             getConfigListEntry(self._fmt(t(self.ui_lang, "zap_delay")), self.cfg_zap_delay),
             getConfigListEntry(self._fmt(t(self.ui_lang, "banner_sec")), self.cfg_banner_sec),
+            getConfigListEntry(self._fmt(t(self.ui_lang, "poster_display_mode")), self.cfg_poster_display_mode),
             getConfigListEntry(self._fmt(t(self.ui_lang, "tmdb_enabled")), self.cfg_tmdb_enabled),
             getConfigListEntry(self._fmt(t(self.ui_lang, "sanitize_titles")), self.cfg_sanitize_titles),
             getConfigListEntry(self._fmt(t(self.ui_lang, "tmdb_key")), self.cfg_tmdb_key),
             getConfigListEntry(self._fmt(t(self.ui_lang, "poster_dir")), self.cfg_poster_dir),
+            getConfigListEntry(self._fmt(t(self.ui_lang, "poster_export_path")), self.cfg_poster_export_path),
             getConfigListEntry(self._fmt(t(self.ui_lang, "batch_size")), self.cfg_batch_size),
             getConfigListEntry(self._fmt(t(self.ui_lang, "skip_same_lang")), self.cfg_skip_same),
             getConfigListEntry(self._fmt(t(self.ui_lang, "cache_enabled")), self.cfg_cache),
@@ -1577,17 +1644,26 @@ class EpgTranslatorSetup(ConfigListScreen, Screen):
 
     def keySave(self):
         prov = self.cfg_provider.value
+        prev_dmode = str(self.cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+        new_dmode = str(self.cfg_poster_display_mode.value or "osd").strip().lower()
         self.cfg["provider"] = prov
         self.cfg["model"] = self.cfg_model.value.strip() or PROVIDERS[prov]["default_model"]
         self.cfg.setdefault("api_keys", {})[prov] = self.cfg_apikey.value.strip()
         self.cfg["api_keys"]["tmdb"] = self.cfg_tmdb_key.value.strip()
-        self.cfg["tmdb_enabled"] = bool(self.cfg_tmdb_enabled.value)
+        self.cfg["poster_display_mode"] = new_dmode
+        if new_dmode == "disabled":
+            self.cfg["tmdb_enabled"] = False
+        elif prev_dmode == "disabled" and new_dmode != "disabled":
+            self.cfg["tmdb_enabled"] = True
+        else:
+            self.cfg["tmdb_enabled"] = bool(self.cfg_tmdb_enabled.value)
         self.cfg["sanitize_titles"] = bool(self.cfg_sanitize_titles.value)
         self.cfg["double_ok_secondbar"] = bool(self.cfg_double_ok.value)
         self.cfg["trigger_mode"] = self.cfg_trigger_mode.value
         self.cfg["auto_hide_infobar"] = bool(self.cfg_auto_hide_infobar.value)
         self.cfg["sync_with_infobar"] = bool(self.cfg_sync_infobar.value)
         self.cfg["poster_dir"] = self.cfg_poster_dir.value
+        self.cfg["poster_export_path"] = self.cfg_poster_export_path.value
         self.cfg["fallback_free_no_key"] = bool(self.cfg_free_fallback.value)
         self.cfg["auto_translate_on_zap"] = bool(self.cfg_auto_zap.value)
         self.cfg["zap_delay_seconds"] = int(self.cfg_zap_delay.value)
@@ -1741,7 +1817,13 @@ class EpgTranslatorMain(Screen):
         mode_label = prov.upper() if (prov != "free" and has_key) else "FREE AUTO"
         lang_name = get_language_name(self.cfg.get("target_lang", "ar"))
         cnt, _hits = get_cache_stats()
-        tmdb_tag = "+TMDB" if bool(self.cfg.get("tmdb_enabled", True)) else ""
+        d_mode = str(self.cfg.get("poster_display_mode", "osd") or "osd").strip().lower()
+        if d_mode == "disabled" or not bool(self.cfg.get("tmdb_enabled", True)):
+            tmdb_tag = " [NoPoster]"
+        elif d_mode == "skin_feed":
+            tmdb_tag = "+TMDB[SkinFeed]"
+        else:
+            tmdb_tag = "+TMDB"
         self["provider_status"].setText("%s%s -> %s  [SQLite:%d]" % (mode_label, tmdb_tag, lang_name, cnt))
 
     def _initScreen(self):
